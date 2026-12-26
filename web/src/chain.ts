@@ -1,0 +1,173 @@
+import {
+  Account,
+  Address,
+  BASE_FEE,
+  Contract,
+  Networks,
+  StrKey,
+  TransactionBuilder,
+  contract,
+  rpc,
+  scValToNative,
+  nativeToScVal,
+  xdr,
+} from "@stellar/stellar-sdk";
+import deployment from "../../deployments/testnet.json";
+import type { Config, Summary, Payment, Person } from "./domain";
+import { Notice } from "./errors";
+export const factory: string =
+  import.meta.env.VITE_FACTORY || deployment.factory;
+export const network: string =
+  import.meta.env.VITE_NETWORK_PASSPHRASE || Networks.TESTNET;
+export const server = new rpc.Server(
+  import.meta.env.VITE_RPC_URL || "https://soroban-testnet.stellar.org",
+  { timeout: 15000 },
+);
+export const explorer = "https://stellar.expert/explorer/testnet/";
+export const u32 = xdr.ScVal.scvU32;
+export const addr = (id: string) => Address.fromString(id).toScVal();
+export function build(
+  account: Account,
+  id: string,
+  method: string,
+  args: xdr.ScVal[],
+) {
+  return new TransactionBuilder(account, {
+    fee: BASE_FEE,
+    networkPassphrase: network,
+  })
+    .addOperation(new Contract(id).call(method, ...args))
+    .setTimeout(120)
+    .build();
+}
+async function read<T>(
+  id: string,
+  method: string,
+  ...args: xdr.ScVal[]
+): Promise<T> {
+  const sim = await server.simulateTransaction(
+    build(new Account(contract.NULL_ACCOUNT, "0"), id, method, args),
+  );
+  if ("error" in sim) throw Error(sim.error);
+  if (!sim.result) throw new Notice("No contract data returned.");
+  return scValToNative(sim.result.retval);
+}
+export async function token(id: string) {
+  const [symbol, d] = await Promise.all([
+    read<string>(id, "symbol"),
+    read<number>(id, "decimals"),
+  ]);
+  if (typeof symbol !== "string" || !Number.isInteger(d) || d < 0 || d > 38)
+    throw new Notice("Unsupported token details.");
+  return { symbol, d };
+}
+export async function departures() {
+  const ids: string[] = [];
+  for (let end = await read<number>(factory, "count"); end > 0; end -= 25) {
+    ids.push(
+      ...(
+        await read<string[]>(
+          factory,
+          "departures",
+          u32(Math.max(0, end - 25)),
+          u32(Math.min(end, 25)),
+        )
+      ).reverse(),
+    );
+  }
+  return ids;
+}
+export async function group(id: string) {
+  if (!StrKey.isValidContract(id))
+    throw new Notice("This is not a Kloter vault.");
+  const [c, s] = await Promise.all([
+    read<Config>(id, "config"),
+    read<Summary>(id, "summary"),
+  ]);
+  if (
+    !c ||
+    !s ||
+    typeof c.name !== "string" ||
+    !StrKey.isValidContract(c.token) ||
+    !Array.isArray(s.lines) ||
+    !Array.isArray(c.budget) ||
+    typeof s.pool !== "bigint" ||
+    ![0, 1, 2, 3].includes(s.status)
+  )
+    throw new Notice("This is not a Kloter vault.");
+  return { id, c, s, ...(await token(c.token)) };
+}
+export async function vault(id: string, wallet: string) {
+  const [g, ids] = await Promise.all([group(id), departures()]);
+  const listed = ids.includes(id);
+  const person =
+    wallet && listed
+      ? await read<Person>(id, "pilgrim", addr(wallet))
+      : undefined;
+  const payments: Payment[] = [];
+  const votes = new Set<number>();
+  if (!Number.isSafeInteger(g.s.payment_count) || g.s.payment_count < 0)
+    throw new Notice("This is not a Kloter vault.");
+  // Never paginate through an arbitrary count supplied by an unlisted contract.
+  const limit = listed ? g.s.payment_count : Math.min(20, g.s.payment_count);
+  for (let i = 0; i < limit; i += 20) {
+    const page = await read<Payment[]>(id, "payments", u32(i), u32(20));
+    payments.push(...page);
+    if (!page.length) break;
+    if (person?.seated) {
+      const keys = page
+        .filter((p) => p.status === 0)
+        .map((p) =>
+          xdr.LedgerKey.contractData(
+            new xdr.LedgerKeyContractData({
+              contract: Address.fromString(id).toScAddress(),
+              key: xdr.ScVal.scvVec([
+                xdr.ScVal.scvSymbol("Vote"),
+                u32(p.id),
+                addr(wallet),
+              ]),
+              durability: xdr.ContractDataDurability.persistent,
+            }),
+          ),
+        );
+      if (keys.length)
+        for (const entry of (await server.getLedgerEntries(...keys)).entries)
+          if (entry.key.type === "contractData")
+            votes.add(scValToNative(entry.key.contractData.key)[1]);
+    }
+  }
+  return { ...g, listed, person, payments, votes };
+}
+export type Vault = Awaited<ReturnType<typeof vault>>;
+export const amount = (n: bigint) => nativeToScVal(n, { type: "i128" });
+function record(fields: Record<string, xdr.ScVal>) {
+  return nativeToScVal(
+    new Map(
+      Object.entries(fields).map(([k, v]) => [xdr.ScVal.scvSymbol(k), v]),
+    ),
+  );
+}
+export function encode(c: Config) {
+  const time = (n: bigint) => nativeToScVal(n, { type: "u64" });
+  return record({
+    name: nativeToScVal(c.name),
+    operator: addr(c.operator),
+    token: addr(c.token),
+    price: amount(c.price),
+    operator_fee: amount(c.operator_fee),
+    min_seats: u32(c.min_seats),
+    max_seats: u32(c.max_seats),
+    join_deadline: time(c.join_deadline),
+    settle_deadline: time(c.settle_deadline),
+    objection_period: time(c.objection_period),
+    budget: xdr.ScVal.scvVec(
+      c.budget.map((b) =>
+        record({
+          category: u32(b.category),
+          vendor: addr(b.vendor),
+          cap_per_seat: amount(b.cap_per_seat),
+        }),
+      ),
+    ),
+  });
+}
