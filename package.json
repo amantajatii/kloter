@@ -1,0 +1,23 @@
+{
+  "name": "kloter",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "workspaces": [
+    "web"
+  ],
+  "scripts": {
+    "demo": "node scripts/demo.ts",
+    "deploy:testnet": "node scripts/deploy.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
