@@ -8,6 +8,8 @@ const date = (s: string) => BigInt(Math.floor(Date.parse(s) / 1000) || 0);
 export function New({ wallet, busy, run }: Session) {
   const [fields, set] = useState<Record<string, string>>({});
   const [rows, change] = useState([blank]);
+  const [unit, setUnit] = useState("86400");
+  const [checked, check] = useState(false);
   const id = fields.Token ?? "";
   const { value: asset, state } = useRead(
     () => (StrKey.isValidContract(id) ? token(id) : Promise.resolve(null)),
@@ -25,9 +27,9 @@ export function New({ wallet, busy, run }: Session) {
     max_seats: Number(fields.Maximum),
     join_deadline: date(fields.Join),
     settle_deadline: date(fields.Settle),
-    objection_period: BigInt(
-      /^\d{1,18}$/.test(fields.Period) ? fields.Period : 0,
-    ),
+    objection_period:
+      BigInt(/^\d{1,9}$/.test(fields.Period) ? fields.Period : 0) *
+      BigInt(unit),
     budget: rows.map((r) => ({
       category: r.category,
       vendor: r.vendor,
@@ -63,6 +65,7 @@ export function New({ wallet, busy, run }: Session) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          check(true);
           if (wallet && asset && !validate(config, now()).length)
             run(factory, "create_departure", encode(config));
         }}
@@ -85,7 +88,15 @@ export function New({ wallet, busy, run }: Session) {
           <h2>Deadlines in local time</h2>
           <div className="fields">
             {field("Join", "Join by", "datetime-local")}
-            {field("Period", "Objection period in seconds")}
+            {field("Period", "Time to object")}
+            <label>
+              Unit
+              <select value={unit} onChange={(e) => setUnit(e.target.value)}>
+                <option value="86400">Days</option>
+                <option value="3600">Hours</option>
+                <option value="60">Minutes</option>
+              </select>
+            </label>
             {field("Settle", "Confirm departure by", "datetime-local")}
           </div>
           <h2>Budget per seat</h2>
@@ -162,13 +173,18 @@ export function New({ wallet, busy, run }: Session) {
               : "—"}{" "}
             / {asset && config.price > 0n ? money(config.price, d) : "—"}
           </p>
-          <ul>
-            {errors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-          <button disabled={!wallet || !asset || !!errors.length}>
-            Create departure
+          {checked && errors.length > 0 && (
+            <div role="alert">
+              <p>Fix these before creating the group:</p>
+              <ul>
+                {errors.map((e) => (
+                  <li key={e}>{e}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <button disabled={!wallet}>
+            {wallet ? "Create departure" : "Connect a wallet to create"}
           </button>
         </fieldset>
       </form>

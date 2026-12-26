@@ -43,6 +43,23 @@ export function Home() {
           without the operator’s approval.
         </p>
       </section>
+      <ol className="steps">
+        <li>
+          <strong>Pay into your own group</strong>
+          Vendors and spending caps are fixed before anyone pays. Until the
+          group is confirmed, pilgrims can withdraw everything.
+        </li>
+        <li>
+          <strong>Review every payment</strong>
+          Each vendor payment waits in an objection window. If more than half
+          the seats object, spending stops and refunds start.
+        </li>
+        <li>
+          <strong>Depart, or take the rest back</strong>
+          The operator is paid only after most pilgrims confirm departure. If
+          the deadline passes first, the remaining money is shared back.
+        </li>
+      </ol>
       <div className="heading">
         <h2>Departures</h2>
         <a href="#/new">+ New departure</a>

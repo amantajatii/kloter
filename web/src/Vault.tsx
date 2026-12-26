@@ -6,6 +6,7 @@ import {
   breakdown,
   categories,
   deadline,
+  duration,
   money,
   now,
   parse,
@@ -175,7 +176,11 @@ function Controls(props: Props) {
       )}
       {a.attest && (
         <>
-          <p>A majority releases all remaining group funds to the operator.</p>
+          <p>
+            Confirm only after you have departed. Once more than half the seats
+            confirm, all remaining group funds go to the operator, including
+            unspent budget.
+          </p>
           <button onClick={() => run(id, "attest_departure", addr(wallet))}>
             Confirm departure
           </button>
@@ -230,7 +235,7 @@ function Payments({ v, wallet, run }: Props) {
               {voted && "· You objected"} ·{" "}
               {p.status === 0
                 ? left > 0n
-                  ? more + " more to stop · " + left + " seconds left"
+                  ? more + " more to stop · " + duration(left) + " left"
                   : "Objections closed"
                 : "Window closed"}
             </p>
@@ -289,7 +294,7 @@ export function VaultPage(props: Session & { id: string }) {
       <p>
         {money(c.price, d)} <bdi>{v.symbol}</bdi> per seat, including{" "}
         {money(c.operator_fee, d)} operator fee · {c.min_seats}–{c.max_seats}{" "}
-        seats · {String(c.objection_period)} seconds to object
+        seats · {duration(c.objection_period)} to object
       </p>
       <Table
         heads={[

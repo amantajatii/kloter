@@ -4,6 +4,7 @@ import {
   actions,
   breakdown,
   deadline,
+  duration,
   money,
   parse,
   validate,
@@ -153,4 +154,9 @@ describe("ledger", () => {
       );
     expect(explain(Error("User rejected"))).toContain("rejected");
   });
+});
+it("shows durations in the two largest units", () => {
+  expect(duration(0n)).toBe("0 seconds");
+  expect(duration(61n)).toBe("1 minute 1 second");
+  expect(duration(2n * 86400n + 3n * 3600n + 59n)).toBe("2 days 3 hours");
 });

@@ -63,6 +63,27 @@ export type Person = {
   refunded: boolean;
 };
 export const now = () => BigInt(Math.floor(Date.now() / 1000));
+const units: [string, bigint][] = [
+  ["day", 86400n],
+  ["hour", 3600n],
+  ["minute", 60n],
+  ["second", 1n],
+];
+/** Largest unit plus the next one, for example "2 days 3 hours". */
+export function duration(seconds: bigint) {
+  let rest = seconds;
+  const parts = units.flatMap(([name, size]) => {
+    const n = rest / size;
+    rest %= size;
+    return n > 0n ? [`${n} ${name}${n === 1n ? "" : "s"}`] : [];
+  });
+  return parts.slice(0, 2).join(" ") || "0 seconds";
+}
+const when = (seconds: bigint) =>
+  new Date(Number(seconds) * 1000).toLocaleString("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 export const remaining = (l: Line) => l.cap_total - l.paid - l.pending;
 export const sum = (b: Budget[]) => b.reduce((a, l) => a + l.cap_per_seat, 0n);
 export function parse(input: string, d: number) {
@@ -104,7 +125,7 @@ export function deadline(
     .sort((a, b) => Number(a.execute_after - b.execute_after))[0];
   if (next && next.execute_after < at)
     return (
-      new Date(Number(next.execute_after) * 1000).toLocaleString() +
+      when(next.execute_after) +
       " · Objections close for " +
       categories[next.category] +
       ". Anyone can then pay the vendor before settlement."
@@ -115,7 +136,7 @@ export function deadline(
       : "A majority must confirm departure or anyone can start refunds.";
   return at <= t
     ? "Deadline passed. Anyone can start refunds."
-    : new Date(Number(at) * 1000).toLocaleString() + " · " + detail;
+    : when(at) + " · " + detail;
 }
 export function actions(
   c: Config,
