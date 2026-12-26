@@ -10,8 +10,11 @@
   ],
   "scripts": {
     "demo": "node scripts/demo.ts",
+    "seed": "node scripts/seed.ts",
+    "web": "npm run dev -w web",
     "deploy:testnet": "node scripts/deploy.ts",
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p . && npm run typecheck -w web",
+    "test:web": "npm test -w web"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0"

@@ -9,8 +9,10 @@ import {
   contract,
 } from "@stellar/stellar-sdk";
 
-export const RPC_URL = process.env.RPC_URL ?? "https://soroban-testnet.stellar.org";
-export const HORIZON_URL = process.env.HORIZON_URL ?? "https://horizon-testnet.stellar.org";
+export const RPC_URL =
+  process.env.RPC_URL ?? "https://soroban-testnet.stellar.org";
+export const HORIZON_URL =
+  process.env.HORIZON_URL ?? "https://horizon-testnet.stellar.org";
 export const NETWORK_PASSPHRASE = Networks.TESTNET;
 export const UNIT = 10_000_000n;
 
@@ -21,16 +23,21 @@ const FRIENDBOT_ATTEMPTS = 4;
 export const horizon = new Horizon.Server(HORIZON_URL);
 
 export const txLink = (hash: string): string => `${EXPLORER_URL}/tx/${hash}`;
-export const contractLink = (id: string): string => `${EXPLORER_URL}/contract/${id}`;
+export const contractLink = (id: string): string =>
+  `${EXPLORER_URL}/contract/${id}`;
 export const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function fundAccount(keypair: Keypair): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
-    const response = await fetch(`${FRIENDBOT_URL}?addr=${keypair.publicKey()}`);
+    const response = await fetch(
+      `${FRIENDBOT_URL}?addr=${keypair.publicKey()}`,
+    );
     if (response.ok) return;
     if (attempt === FRIENDBOT_ATTEMPTS) {
-      throw new Error(`Friendbot failed with HTTP ${response.status}: ${await response.text()}`);
+      throw new Error(
+        `Friendbot failed with HTTP ${response.status}: ${await response.text()}`,
+      );
     }
     await sleep(attempt * 1_500);
   }
@@ -70,7 +77,10 @@ type Method = (
   options?: contract.MethodOptions,
 ) => Promise<contract.AssembledTransaction<unknown>>;
 
-export async function connect(contractId: string, signer: Keypair): Promise<contract.Client> {
+export async function connect(
+  contractId: string,
+  signer: Keypair,
+): Promise<contract.Client> {
   return contract.Client.from({
     contractId,
     rpcUrl: RPC_URL,
@@ -81,7 +91,9 @@ export async function connect(contractId: string, signer: Keypair): Promise<cont
 }
 
 const methodOf = (client: contract.Client, name: string): Method => {
-  const method = (client as unknown as Record<string, Method | undefined>)[name];
+  const method = (client as unknown as Record<string, Method | undefined>)[
+    name
+  ];
   if (!method) throw new Error(`Contract has no method "${name}"`);
   return method.bind(client);
 };
@@ -97,7 +109,9 @@ export class ContractError extends Error {
 
 function errorName(client: contract.Client, simulationError: string): string {
   const code = /Error\(Contract, #(\d+)\)/.exec(simulationError)?.[1];
-  const match = client.spec.errorCases().find((entry) => String(entry.value) === code);
+  const match = client.spec
+    .errorCases()
+    .find((entry) => String(entry.value) === code);
   return match ? String(match.name) : simulationError;
 }
 
@@ -118,7 +132,10 @@ async function prepare(
 /** Contract functions that return `Result` come back wrapped; plain values do not. */
 function unwrap(value: unknown): unknown {
   const isResult =
-    typeof value === "object" && value !== null && "isErr" in value && "unwrap" in value;
+    typeof value === "object" &&
+    value !== null &&
+    "isErr" in value &&
+    "unwrap" in value;
   return isResult ? (value as { unwrap(): unknown }).unwrap() : value;
 }
 
@@ -139,7 +156,8 @@ export async function send<T>(
   const transaction = await prepare(client, name, args);
   const sent = await transaction.signAndSend();
   const hash = sent.sendTransactionResponse?.hash;
-  if (!hash) throw new Error(`"${name}" was submitted without a transaction hash`);
+  if (!hash)
+    throw new Error(`"${name}" was submitted without a transaction hash`);
   return { value: unwrap(sent.result) as T, hash };
 }
 
@@ -156,5 +174,7 @@ export async function expectRejected(
     if (error instanceof ContractError && error.code === expectedCode) return;
     throw error;
   }
-  throw new Error(`Expected the contract to refuse "${name}" with ${expectedCode}`);
+  throw new Error(
+    `Expected the contract to refuse "${name}" with ${expectedCode}`,
+  );
 }

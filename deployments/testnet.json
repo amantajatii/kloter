@@ -1,8 +1,8 @@
 {
   "network": "testnet",
-  "factory": "CDHC2Q5ZWUG3PTBF3ZB26IIOZF5TF6WJ5M2A3VDUGOFUY7XEQPV5JYM7",
+  "factory": "CCM3CIS5K5YZXZQJ7QZQLCSJFIYL7LHUTZYSFNSEYXONNN7MFR3M3Q5X",
   "vaultWasmHash": "c1194f98b1324f9046b4c9b6fc3b6ff92702d8c13a38ae6fe7f6a781e85be6f1",
-  "vaultUploadTx": "69c2376bbeda05c8bfee24bfd3e4cb8bfe6ebb7460f84196806a0657652e7468",
-  "factoryDeployTx": "43469eadb108b0a936a6ceba849ce26b86c542a149298845baae7bc1c918aaee",
-  "deployedAt": "2026-12-26T17:47:56.257Z"
+  "vaultUploadTx": "4086fcc39c79bc169d41b95d8c5c509d8bb7fb0a60d6c480bb7f5dd40f3416f2",
+  "factoryDeployTx": "7c7b6ddf51fdb8fd99300c8cb51f02ffb3862ce3d5cda10e495e472b04403d80",
+  "deployedAt": "2026-12-26T18:02:16.847Z"
 }
