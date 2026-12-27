@@ -3,6 +3,7 @@ import {
   CATEGORY,
   HOTEL_CAP,
   PRICE,
+  OPERATOR_FEE,
   TRANSPORT_CAP,
   type Group,
   createCast,
@@ -31,7 +32,8 @@ const TERMS = {
   minSeats: SEATS_PER_GROUP,
   maxSeats: SEATS_PER_GROUP,
   joinSeconds: 240,
-  objectionSeconds: 75,
+  objectionSeconds: 30,
+  departSeconds: 0,
   settleSeconds: 420,
 };
 
@@ -39,7 +41,9 @@ type Summary = {
   status: number;
   seats: number;
   pool: bigint;
-  paid_out: bigint;
+  operator_paid: bigint;
+  refunded: bigint;
+  objections: number;
 };
 
 const money = (stroops: bigint): string =>
@@ -49,7 +53,7 @@ async function showSummary(label: string, group: Group): Promise<Summary> {
   const summary = await read<Summary>(group.operator, "summary");
   console.log(
     `   ${label}: ${STATUS[summary.status]}, ${summary.seats} seats, ` +
-      `${money(summary.pool)} held, ${money(summary.paid_out)} paid out`,
+      `${money(summary.pool)} held, ${money(summary.operator_paid)} in fees, ${money(summary.refunded)} returned`,
   );
   return summary;
 }
@@ -75,7 +79,24 @@ async function main(): Promise<void> {
   const token = await connect(cast.token, cast.operator);
   const balance = (owner: Keypair) =>
     read<bigint>(token, "balance", { id: owner.publicKey() });
-  const airlineBefore = await balance(cast.airline);
+  async function claim(group: Group, expected: bigint) {
+    await Promise.all(
+      group.pilgrims.map(async (pilgrim) => {
+        const client = await connect(group.id, pilgrim);
+        const refund = await send<bigint>(client, "claim_refund", {
+          pilgrim: pilgrim.publicKey(),
+        });
+        expectEqual(refund.value, expected, "Claim amount");
+        expectEqual(await balance(pilgrim), expected, "Pilgrim balance");
+        logTx("Pilgrim received " + money(expected), refund.hash);
+      }),
+    );
+    expectEqual(
+      (await showSummary(group.id, group)).pool,
+      0n,
+      "Remaining pool",
+    );
+  }
   const groupA = await open(
     "Demo: departure A",
     cast.pilgrims.slice(0, SEATS_PER_GROUP),
@@ -121,7 +142,7 @@ async function main(): Promise<void> {
   const voters = await Promise.all(
     groupB.pilgrims.slice(0, 2).map((pilgrim) => connect(groupB.id, pilgrim)),
   );
-  const bill = await send<number>(groupB.operator, "propose_payment", {
+  const bill = await send(groupB.operator, "propose_payment", {
     category: CATEGORY.accommodation,
     amount: HOTEL_CAP * BigInt(SEATS_PER_GROUP),
     evidence_hash: evidence("unverified hotel invoice, group B"),
@@ -132,34 +153,16 @@ async function main(): Promise<void> {
       const pilgrim = groupB.pilgrims[i];
       const { hash } = await send(client, "object", {
         pilgrim: pilgrim.publicKey(),
-        payment_id: bill.value,
       });
       logTx("B: a pilgrim objects", hash);
     }),
   );
-  expectEqual(
-    (
-      await read<{ objections: number }>(groupB.operator, "payment", {
-        id: bill.value,
-      })
-    ).objections,
-    2,
-    "Objections",
-  );
-  expectEqual((await showSummary("B", groupB)).status, 3, "Departure B status");
-
+  const stopped = await showSummary("B", groupB);
+  expectEqual(stopped.objections, 2, "Standing objections");
+  expectEqual(stopped.status, 3, "Departure B status");
   step("5. Group B takes its money back without asking the operator");
-  await Promise.all(
-    groupB.pilgrims.map(async (pilgrim) => {
-      const client = await connect(groupB.id, pilgrim);
-      const refund = await send<bigint>(client, "claim_refund", {
-        pilgrim: pilgrim.publicKey(),
-      });
-      expectEqual(refund.value, PRICE, "Refund per pilgrim");
-      logTx(`B: refunded ${money(refund.value)}`, refund.hash);
-    }),
-  );
-  expectEqual((await showSummary("B", groupB)).pool, 0n, "Departure B pool");
+  await claim(groupB, PRICE);
+  expectEqual(await balance(cast.hotel), 0n, "Hotel balance");
 
   step("6. Group A: the objection window ends and the airline is paid");
   const payment = await read<{ execute_after: bigint }>(
@@ -174,16 +177,10 @@ async function main(): Promise<void> {
   const executed = await send(groupA.operator, "execute_payment", {
     payment_id: ticket.value,
   });
-  expectEqual(
-    (await balance(cast.airline)) - airlineBefore,
-    fares,
-    "Airline received",
-  );
+  expectEqual(await balance(cast.airline), fares, "Airline received");
   logTx(`A: airline received ${money(fares)}`, executed.hash);
 
-  step(
-    "7. Group A departs; a majority says so and only then the operator is paid",
-  );
+  step("7. A majority confirms departure. The operator gets only its fee.");
   for (const pilgrim of groupA.pilgrims.slice(0, 2)) {
     const client = await connect(groupA.id, pilgrim);
     const { hash } = await send(client, "attest_departure", {
@@ -191,7 +188,14 @@ async function main(): Promise<void> {
     });
     logTx("A: a pilgrim confirms departure", hash);
   }
-  expectEqual((await showSummary("A", groupA)).status, 2, "Departure A status");
+  const completed = await showSummary("A", groupA);
+  expectEqual(completed.status, 2, "Departure A status");
+  const fee = OPERATOR_FEE * BigInt(SEATS_PER_GROUP);
+  expectEqual(completed.operator_paid, fee, "Agreed fee");
+  expectEqual(await balance(cast.operator), fee, "Operator balance");
+  expectEqual(await balance(cast.airline), fares, "Final airline balance");
+  step("8. Each seat claims the unspent hotel budget");
+  await claim(groupA, HOTEL_CAP);
 
   console.log(
     `\nDone. Inspect the vaults:\n  A ${contractLink(groupA.id)}\n  B ${contractLink(groupB.id)}`,

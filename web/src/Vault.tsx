@@ -31,6 +31,12 @@ function KeyFacts({ v, t }: { v: Vault; t: bigint }) {
   const end = s.status === 0 ? c.join_deadline : c.settle_deadline;
   const left = end > t ? duration(end - t) + " left" : "Deadline passed";
   const facts = [
+    {
+      title: "Departure day",
+      value: when(c.departs_at),
+      note: "Pilgrims can confirm from this time",
+    },
+
     s.status === 0
       ? { title: "Join by", value: when(end), note: left }
       : s.status === 1
@@ -40,7 +46,7 @@ function KeyFacts({ v, t }: { v: Vault; t: bigint }) {
             value: s.status === 2 ? "Departed" : "Stopped",
             note:
               s.status === 2
-                ? "The operator has been paid"
+                ? "Only the agreed fee goes to the operator"
                 : "Pilgrims can take back what is left",
           },
     s.status === 0
@@ -66,7 +72,9 @@ function KeyFacts({ v, t }: { v: Vault; t: bigint }) {
               : `${c.min_seats - s.fully_paid} more needed to confirm`
           : s.seats === 0
             ? "No seats were locked"
-            : `${majority(s.seats)} votes decide for the group`,
+            : s.seats === 1
+              ? "One vote decides for the group"
+              : `${majority(s.seats)} votes decide for the group`,
     },
   ];
   return (
@@ -120,16 +128,22 @@ function Funds({ v }: { v: Vault }) {
     { key: "paid", label: "Paid to vendors", value: b.paid, tone: "f0" },
     {
       key: "pending",
-      label: "Waiting for objections",
+      label: "Waiting for payment",
       value: b.pending,
       tone: "f1",
     },
     { key: "held", label: "Still in the vault", value: b.held, tone: "f2" },
     {
-      key: "released",
-      label: s.status === 3 ? "Paid back to pilgrims" : "Paid to the operator",
-      value: b.released,
+      key: "operator",
+      label: "Paid to the operator",
+      value: b.operator,
       tone: "f3",
+    },
+    {
+      key: "refunded",
+      label: "Paid back to pilgrims",
+      value: b.refunded,
+      tone: "t1",
     },
   ];
   return (
@@ -214,7 +228,7 @@ function Allocation({ v }: { v: Vault }) {
           <CostIcon category={FEE_ICON} />
           <div>
             <strong>Operator fee</strong>
-            <span>Paid last, after the group departs</span>
+            <span>Only after a majority confirms departure</span>
           </div>
           <div className="amount">
             <strong>{money(c.operator_fee, d)}</strong>
@@ -234,11 +248,11 @@ function Rules({ v }: { v: Vault }) {
     },
     {
       title: "Before each vendor payment",
-      text: `Pilgrims get ${duration(c.objection_period)} to object. If more than half do, spending stops for good.`,
+      text: `Each bill waits ${duration(c.objection_period)}. A majority can stop all spending at any time before settlement.`,
     },
     {
-      title: "If the group does not depart",
-      text: `After ${when(c.settle_deadline)}, the money left is shared back equally.`,
+      title: "When spending ends",
+      text: `If most seats confirm departure by ${when(c.settle_deadline)}, the operator gets its fee. Pilgrims share everything left either way.`,
     },
   ];
   return (
@@ -328,6 +342,7 @@ export function VaultPage(props: Session & { id: string }) {
         <Badge status={s.status} />
       </div>
       <KeyFacts v={v} t={time} />
+      <p className="help">Times are in your local time zone.</p>
       <div className="columns" ref={page}>
         <NextStep {...current} v={v} />
         <div className="blocks">

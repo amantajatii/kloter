@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Asset, Keypair, Operation, type contract } from "@stellar/stellar-sdk";
 import {
+  deploymentFile,
   NETWORK_PASSPHRASE,
   UNIT,
   connect,
@@ -17,7 +18,7 @@ export const CATEGORY = { transport: 0, accommodation: 1 } as const;
 export const PRICE = 1_000n * UNIT;
 export const TRANSPORT_CAP = 500n * UNIT;
 export const HOTEL_CAP = 400n * UNIT;
-const OPERATOR_FEE = 100n * UNIT;
+export const OPERATOR_FEE = 100n * UNIT;
 
 export type Cast = {
   token: string;
@@ -40,6 +41,7 @@ export type Terms = {
   maxSeats: number;
   joinSeconds: number;
   objectionSeconds: number;
+  departSeconds: number;
   settleSeconds: number;
 };
 
@@ -51,8 +53,8 @@ export const evidence = (text: string): Uint8Array =>
 
 export async function loadFactoryId(): Promise<string> {
   if (process.env.FACTORY_ID) return process.env.FACTORY_ID;
-  const file = new URL("../deployments/testnet.json", import.meta.url);
-  const { factory } = JSON.parse(await readFile(file, "utf8")) as {
+
+  const { factory } = JSON.parse(await readFile(deploymentFile, "utf8")) as {
     factory?: string;
   };
   if (!factory)
@@ -137,6 +139,7 @@ export async function openGroup(
       operator_fee: OPERATOR_FEE,
       join_deadline: BigInt(now + terms.joinSeconds),
       objection_period: BigInt(terms.objectionSeconds),
+      departs_at: BigInt(now + terms.departSeconds),
       settle_deadline: BigInt(now + terms.settleSeconds),
     },
   });

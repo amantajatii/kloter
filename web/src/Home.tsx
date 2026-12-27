@@ -7,7 +7,7 @@ import {
   samples,
   type Group,
 } from "./chain";
-import { duration, money, canJoin } from "./domain";
+import { breakdown, duration, money, canJoin } from "./domain";
 import { Badge, TestMode } from "./parts";
 import { useBarMotion } from "./motion";
 import { ReadError, Skeleton, useClock, useRead, type Session } from "./shared";
@@ -50,7 +50,7 @@ function Row({ g, t }: { g: Group; t: bigint }) {
           <span>
             Collected
             <strong>
-              {money(s.pool + s.unseated + s.paid_out, d)} <bdi>{symbol}</bdi>
+              {money(breakdown(s).total + s.unseated, d)} <bdi>{symbol}</bdi>
             </strong>
           </span>
           <span>

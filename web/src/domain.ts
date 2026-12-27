@@ -26,6 +26,7 @@ export type Config = {
   operator_fee: bigint;
   join_deadline: bigint;
   objection_period: bigint;
+  departs_at: bigint;
   settle_deadline: bigint;
 };
 export type Line = {
@@ -41,7 +42,11 @@ export type Summary = {
   fully_paid: number;
   pool: bigint;
   unseated: bigint;
-  paid_out: bigint;
+  operator_paid: bigint;
+  refunded: bigint;
+  objections: number;
+  share: bigint;
+  claims_left: number;
   attestations: number;
   payment_count: number;
   lines: Line[];
@@ -53,12 +58,12 @@ export type Payment = {
   amount: bigint;
   evidence_hash: Uint8Array;
   execute_after: bigint;
-  objections: number;
   status: number;
 };
 export type Person = {
   deposited: bigint;
   seated: boolean;
+  objects: boolean;
   attested: boolean;
   refunded: boolean;
 };
@@ -71,7 +76,7 @@ const units: [string, bigint][] = [
 ];
 /** Largest unit plus the next one, for example "2 days 3 hours". */
 export function duration(seconds: bigint) {
-  let rest = seconds;
+  let rest = seconds >= 3600n ? seconds - (seconds % 60n) : seconds;
   const parts = units.flatMap(([name, size]) => {
     const n = rest / size;
     rest %= size;
@@ -82,7 +87,7 @@ export function duration(seconds: bigint) {
 export const when = (seconds: bigint) =>
   new Date(Number(seconds) * 1000).toLocaleString("en-GB", {
     dateStyle: "medium",
-    timeStyle: "long",
+    timeStyle: "short",
   });
 export const remaining = (l: Line) => l.cap_total - l.paid - l.pending;
 export const sum = (b: Budget[]) => b.reduce((a, l) => a + l.cap_per_seat, 0n);
@@ -102,11 +107,12 @@ export function breakdown(s: Summary) {
   const paid = s.lines.reduce((a, l) => a + l.paid, 0n);
   const pending = s.lines.reduce((a, l) => a + l.pending, 0n);
   return {
-    total: s.pool + s.paid_out,
+    total: s.pool + paid + s.operator_paid + s.refunded,
     paid,
     pending,
     held: s.pool - pending,
-    released: s.paid_out - paid,
+    operator: s.operator_paid,
+    refunded: s.refunded,
   };
 }
 export function tokenLabel(raw: string) {
@@ -125,10 +131,21 @@ export function paymentMessage(p: Payment, settle: bigint, t: bigint) {
   if (t >= settle)
     return "The deadline passed. This payment can no longer be made.";
   return t < p.execute_after
-    ? "Pilgrims have " + duration(p.execute_after - t) + " left to object."
-    : "The objection period ended. It can be paid now.";
+    ? "Anyone can pay this in " +
+        duration(p.execute_after - t) +
+        " unless a majority objects to further spending."
+    : "This can be paid now unless a majority objects to further spending.";
 }
 export const majority = (seats: number) => Math.floor(seats / 2) + 1;
+export function claimAmount(s: Summary) {
+  if (
+    (s.status !== 2 && s.status !== 3) ||
+    s.claims_left === 0 ||
+    s.pool === 0n
+  )
+    return null;
+  return s.claims_left === 1 ? s.pool : s.share;
+}
 export function actions(
   c: Config,
   s: Summary,
@@ -136,7 +153,6 @@ export function actions(
   p: Person | undefined,
   t: bigint,
   pay?: Payment,
-  voted = false,
 ) {
   const operator = address === c.operator,
     open = s.status === 0 && t < c.join_deadline,
@@ -146,8 +162,8 @@ export function actions(
     deposit: canJoin(c, s, t) && p && p.deposited < c.price,
     withdraw: p && !p.seated && p.deposited > 0n,
     confirm: operator && open && s.fully_paid >= c.min_seats,
-    attest: active && p?.seated && !p.attested,
-    claim: s.status === 3 && p?.seated && !p.refunded,
+    attest: active && t >= c.departs_at && p?.seated && !p.attested,
+    claim: !!p?.seated && !p.refunded && claimAmount(s) !== null,
     trigger:
       !!address && ((s.status === 0 && !open) || (s.status === 1 && !active)),
     propose:
@@ -156,7 +172,8 @@ export function actions(
       t + c.objection_period < c.settle_deadline &&
       s.lines.some((l) => remaining(l) > 0n),
     cancel: operator && pending,
-    object: pending && p?.seated && !voted && t < pay.execute_after,
+    object: s.status === 1 && p?.seated && !p.objects,
+    withdrawObjection: s.status === 1 && p?.seated && p.objects,
     execute: !!address && pending && active && t >= pay.execute_after,
   };
 }
@@ -171,6 +188,7 @@ export type Field =
   | "budget"
   | "total"
   | "join"
+  | "depart"
   | "objection"
   | "settle";
 /** Mirrors the contract's rules, keyed by the form field that breaks them. */
@@ -208,9 +226,14 @@ export function validate(c: Config, t: bigint) {
   if (sum(c.budget) + c.operator_fee !== c.price)
     errors.total = "The costs and your fee must add up to the price.";
   if (c.join_deadline <= t) errors.join = "Choose a time in the future.";
-  if (c.objection_period <= 0n) errors.objection = "Enter at least 1.";
+  if (c.departs_at <= 0n || c.departs_at >= c.settle_deadline)
+    errors.depart = "Choose a departure before the confirmation deadline.";
+  if (c.objection_period < 30n)
+    errors.objection = "Allow at least 30 seconds for objections.";
   if (c.join_deadline + c.objection_period >= c.settle_deadline)
     errors.settle =
       "Leave more time after joining closes than pilgrims have to object.";
+  if (c.settle_deadline > t + 730n * 86400n)
+    errors.settle = "Choose a deadline within two years.";
   return errors;
 }

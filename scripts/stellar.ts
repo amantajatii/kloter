@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import { broadcast, retryFailed } from "./receipt.ts";
 import {
   rpc,
@@ -11,6 +12,9 @@ import {
   contract,
 } from "@stellar/stellar-sdk";
 
+export const deploymentFile = process.env.DEPLOYMENT_FILE
+  ? pathToFileURL(process.env.DEPLOYMENT_FILE)
+  : new URL("../deployments/testnet.json", import.meta.url);
 export const RPC_URL =
   process.env.RPC_URL ?? "https://soroban-testnet.stellar.org";
 export const HORIZON_URL =

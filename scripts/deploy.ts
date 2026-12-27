@@ -7,14 +7,18 @@ import {
   scValToNative,
   xdr,
 } from "@stellar/stellar-sdk";
-import { contractLink, fundAccount, txLink } from "./stellar.ts";
+import {
+  deploymentFile,
+  contractLink,
+  fundAccount,
+  txLink,
+} from "./stellar.ts";
 import { submitSoroban } from "./soroban.ts";
 
 const RELEASE_DIR = new URL(
   "../target/wasm32v1-none/release/",
   import.meta.url,
 );
-const OUTPUT = new URL("../deployments/testnet.json", import.meta.url);
 
 async function main(): Promise<void> {
   const vaultWasm = await readFile(new URL("kloter_vault.wasm", RELEASE_DIR));
@@ -56,8 +60,8 @@ async function main(): Promise<void> {
     factoryDeployTx: created.txHash,
     deployedAt: new Date().toISOString(),
   };
-  await mkdir(new URL(".", OUTPUT), { recursive: true });
-  await writeFile(OUTPUT, `${JSON.stringify(deployment, null, 2)}\n`);
+  await mkdir(new URL(".", deploymentFile), { recursive: true });
+  await writeFile(deploymentFile, `${JSON.stringify(deployment, null, 2)}\n`);
   console.log(
     `Factory ${contractLink(factory)}\nTransaction ${txLink(created.txHash)}`,
   );

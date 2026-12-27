@@ -3,6 +3,8 @@ import { nativeToScVal } from "@stellar/stellar-sdk";
 import { addr, amount, u32, type Vault } from "./chain";
 import {
   actions,
+  claimAmount,
+  when,
   categories,
   duration,
   majority,
@@ -133,7 +135,7 @@ function Propose({ v, busy, run }: Props) {
       const hash = await fingerprint(file ?? reference.trim());
       fail("");
       run(
-        `Pilgrims now have ${duration(c.objection_period)} to object.`,
+        `This payment must wait ${duration(c.objection_period)}.`,
         id,
         "propose_payment",
         u32(line.category),
@@ -204,13 +206,21 @@ function PilgrimPart(props: Props) {
   const paid = money(p.deposited, d);
   const price = money(c.price, d);
   let text: ReactNode = null;
-  if (p.refunded) text = "You have taken your refund.";
-  else if (a.claim) text = "Your share of the remaining money is ready.";
+  const amount = claimAmount(s);
+  if (p.refunded) text = "Your claim is complete.";
+  else if (a.claim && amount !== null)
+    text = (
+      <>
+        Your share is {money(amount, d)} <bdi>{symbol}</bdi>.
+        {amount === 0n &&
+          " Recording this claim gives up your chance at the remainder. Only the last seat receives it."}
+      </>
+    );
+  else if (p.seated && s.status >= 2) text = "There is no money left to claim.";
   else if (p.seated && s.status === 1)
     text = p.attested
       ? "You confirmed that you departed."
-      : "Your seat is confirmed. Check each payment below and object if something looks wrong.";
-  else if (p.seated && s.status === 2) text = "Your trip is complete.";
+      : "Your seat is confirmed. Check how the group spends your money.";
   else if (
     a.withdraw &&
     ((s.status === 3 && s.seats === 0) ||
@@ -241,10 +251,21 @@ function PilgrimPart(props: Props) {
           className="primary"
           disabled={busy}
           onClick={() =>
-            run("Your refund has been sent.", id, "claim_refund", addr(account))
+            run(
+              amount === 0n
+                ? "Your claim is recorded."
+                : "Your refund has been sent.",
+              id,
+              "claim_refund",
+              addr(account),
+            )
           }
         >
-          Take my refund
+          {amount === 0n
+            ? "Record zero share"
+            : s.status === 2
+              ? "Claim my share"
+              : "Take my refund"}
         </button>
       )}
       {a.withdraw && (
@@ -263,17 +284,23 @@ function PilgrimPart(props: Props) {
           }
         />
       )}
+      {p.seated &&
+        s.status === 1 &&
+        !p.attested &&
+        props.time < c.departs_at && (
+          <p>You can confirm departure from {when(c.departs_at)}.</p>
+        )}
       {a.attest && (
         <div className="split">
           <p>
             Already travelled? {s.attestations} of {majority(s.seats)}{" "}
-            confirmations needed.
+            {s.seats === 1 ? "confirmation" : "confirmations"} needed.
           </p>
           <Confirm
             label="I have departed"
             tone="quiet"
             busy={busy}
-            question="Only confirm after you have left. Once most pilgrims confirm, all remaining money goes to the operator, including unspent budget."
+            question="Only confirm after you have left. Once most pilgrims confirm, the operator gets only the agreed fee. Unspent budget goes back to the pilgrims."
             onConfirm={() =>
               run(
                 "Your departure is recorded.",
@@ -289,6 +316,57 @@ function PilgrimPart(props: Props) {
   );
 }
 
+function Objections({ v, account, busy, run, time }: Props) {
+  const { s, c, person, id } = v;
+  const needed = majority(s.seats);
+  const a = actions(c, s, account, person, time);
+  return (
+    <div className="split">
+      <h3>
+        {s.objections} of {needed} {needed === 1 ? "objection" : "objections"}
+      </h3>
+      <span className="seatbar" aria-hidden="true">
+        <span style={{ width: (100 * s.objections) / needed + "%" }} />
+      </span>
+      <p>
+        One objection covers all further spending. A majority stops it for good
+        and starts refunds.
+      </p>
+      {a.object && (
+        <Confirm
+          label="Object to further spending"
+          tone="danger"
+          busy={busy}
+          question={
+            s.objections + 1 >= needed
+              ? "Your vote makes a majority. All spending stops for good and refunds start."
+              : "You can take your objection back until a majority objects."
+          }
+          onConfirm={() =>
+            run("Your objection is recorded.", id, "object", addr(account))
+          }
+        />
+      )}
+      {a.withdrawObjection && (
+        <button
+          type="button"
+          className="quiet"
+          disabled={busy}
+          onClick={() =>
+            run(
+              "Your objection has been withdrawn.",
+              id,
+              "withdraw_objection",
+              addr(account),
+            )
+          }
+        >
+          Take back my objection
+        </button>
+      )}
+    </div>
+  );
+}
 function OperatorPart(props: Props) {
   const { v, account, busy, run } = props;
   const { c, s, id } = v;
@@ -315,7 +393,6 @@ function OperatorPart(props: Props) {
       {s.status === 1 && !a.propose && !a.trigger && (
         <p>There is no budget or time left for new payments.</p>
       )}
-      {s.status >= 2 && <p>There is nothing left for you to do.</p>}
     </div>
   );
 }
@@ -346,7 +423,7 @@ export function NextStep(input: Session & { v: Vault; time: bigint }) {
         <>
           <p>
             {s.status === 1
-              ? "Sign in to see your seat and object to a payment."
+              ? "Sign in to see your seat and object to further spending."
               : "Sign in to see your seat and take back what is yours."}
           </p>
           <button type="button" className="primary" onClick={signIn}>
@@ -355,7 +432,8 @@ export function NextStep(input: Session & { v: Vault; time: bigint }) {
         </>
       )}
       {account && <PilgrimPart {...props} />}
-      {account === c.operator && <OperatorPart {...props} />}
+      {s.status === 1 && <Objections {...props} />}
+      {account === c.operator && s.status < 2 && <OperatorPart {...props} />}
       {account && canRefund && (
         <div className="split">
           <p>The deadline has passed.</p>

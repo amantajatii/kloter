@@ -151,6 +151,11 @@ const JOIN_PICKS = [
   ["2 weeks", 14],
   ["1 month", 30],
 ] as const;
+const DEPART_PICKS = [
+  ["Now", 0],
+  ["2 weeks", 14],
+  ["1 month", 30],
+] as const;
 const SETTLE_PICKS = [
   ["1 month", 30],
   ["2 months", 60],
@@ -202,7 +207,7 @@ function DateField({
             aria-pressed={value.slice(0, 10) === daysAhead(days).slice(0, 10)}
             onClick={() => change(daysAhead(days))}
           >
-            In {name}
+            {days === 0 ? name : "In " + name}
           </button>
         ))}
       </div>
@@ -210,7 +215,7 @@ function DateField({
   );
 }
 
-function DatesStep({ draft, errors, edit }: StepProps) {
+function DatesStep({ draft, config, errors, edit }: StepProps) {
   return (
     <>
       <div className="pair">
@@ -223,6 +228,14 @@ function DatesStep({ draft, errors, edit }: StepProps) {
           change={(join) => edit({ join })}
         />
         <DateField
+          label="Departure day"
+          help="Pilgrims can confirm departure from this time."
+          error={errors.depart}
+          picks={DEPART_PICKS}
+          value={draft.depart}
+          change={(depart) => edit({ depart })}
+        />
+        <DateField
           label="Departure confirmed by"
           help="After this, unspent money goes back."
           error={errors.settle}
@@ -231,8 +244,11 @@ function DatesStep({ draft, errors, edit }: StepProps) {
           change={(settle) => edit({ settle })}
         />
       </div>
+      <p className="help">Times are in your local time zone.</p>
       <fieldset className="options">
-        <legend>How long can pilgrims object to a payment?</legend>
+        <legend>
+          How long can pilgrims check a payment before it is made?
+        </legend>
         <div className="cards four">
           {PERIODS.map((option) => (
             <label className="card" key={option.title}>
@@ -251,6 +267,13 @@ function DatesStep({ draft, errors, edit }: StepProps) {
             </label>
           ))}
         </div>
+        {(config.departs_at < config.join_deadline ||
+          config.objection_period < 86400n) && (
+          <p className="help">
+            For practice only. For a real trip, close joining before departure
+            and give pilgrims at least a day to review payments.
+          </p>
+        )}
         {errors.objection && <p className="help bad">{errors.objection}</p>}
       </fieldset>
     </>
@@ -342,7 +365,7 @@ function PricesStep(props: StepProps) {
         </Field>
         <Field
           label="Your fee from that"
-          help="You are paid last, after departure."
+          help="Only this fee is paid to you after departure."
           error={errors.fee}
         >
           {(field) => (
@@ -462,6 +485,7 @@ function ReviewStep({ draft, config, symbol, d }: StepProps) {
         <p>
           for each of {draft.min} to {draft.max} pilgrims
         </p>
+        <p>Times are in your local time zone.</p>
         <TokenWarning id={config.token} />
       </div>
       <dl>
@@ -483,11 +507,15 @@ function ReviewStep({ draft, config, symbol, d }: StepProps) {
           <dd>{when(config.join_deadline)}</dd>
         </div>
         <div>
+          <dt>Departure day</dt>
+          <dd>{when(config.departs_at)}</dd>
+        </div>
+        <div>
           <dt>Departure confirmed by</dt>
           <dd>{when(config.settle_deadline)}</dd>
         </div>
         <div>
-          <dt>Time to object</dt>
+          <dt>Payment wait</dt>
           <dd>{duration(config.objection_period)}</dd>
         </div>
       </dl>

@@ -17,6 +17,7 @@ export type Draft = {
   min: string;
   max: string;
   join: string;
+  depart: string;
   settle: string;
   period: string;
   unit: string;
@@ -42,6 +43,7 @@ export const exampleDraft = (): Draft => ({
   min: "1",
   max: "5",
   join: daysAhead(7),
+  depart: daysAhead(0),
   settle: daysAhead(30),
   period: "2",
   unit: "60",
@@ -67,6 +69,7 @@ export function toConfig(draft: Draft, operator: string, d: number): Config {
     min_seats: Number(draft.min),
     max_seats: Number(draft.max),
     join_deadline: seconds(draft.join),
+    departs_at: seconds(draft.depart),
     settle_deadline: seconds(draft.settle),
     objection_period: whole(draft.period) * BigInt(draft.unit),
     budget: draft.costs.map((cost) => ({
@@ -122,7 +125,7 @@ export const STEPS: Step[] = [
     title: "Set the dates",
     label: "Dates",
     hint: "If the trip is not confirmed in time, everyone gets their money back.",
-    fields: ["join", "settle", "objection"],
+    fields: ["join", "depart", "settle", "objection"],
     answer: (draft) => "Join by " + when(seconds(draft.join)).split(",")[0],
   },
   {

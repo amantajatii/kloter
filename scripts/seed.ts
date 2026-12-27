@@ -13,14 +13,14 @@ import {
   openGroup,
   step,
 } from "./group.ts";
-import { connect, send } from "./stellar.ts";
+import { deploymentFile, connect, send } from "./stellar.ts";
 
-const DEPLOYMENT = new URL("../deployments/testnet.json", import.meta.url);
 const DAY_SECONDS = 86_400;
 const TERMS = {
-  joinSeconds: 45 * DAY_SECONDS,
-  objectionSeconds: 30 * DAY_SECONDS,
-  settleSeconds: 120 * DAY_SECONDS,
+  joinSeconds: 90 * DAY_SECONDS,
+  objectionSeconds: 80 * DAY_SECONDS,
+  departSeconds: 100 * DAY_SECONDS,
+  settleSeconds: 180 * DAY_SECONDS,
 };
 
 async function main(): Promise<void> {
@@ -60,7 +60,7 @@ async function main(): Promise<void> {
     amount: TRANSPORT_CAP * seats,
     evidence_hash: evidence("sample airline invoice"),
   });
-  const hotel = await send<number>(waiting.operator, "propose_payment", {
+  await send(waiting.operator, "propose_payment", {
     category: CATEGORY.accommodation,
     amount: (HOTEL_CAP * seats) / 2n,
     evidence_hash: evidence("sample hotel deposit"),
@@ -68,19 +68,18 @@ async function main(): Promise<void> {
   const [objector] = waiting.pilgrims;
   const objection = await send(await connect(waiting.id, objector), "object", {
     pilgrim: objector.publicKey(),
-    payment_id: hotel.value,
   });
-  logTx("One pilgrim objects to the hotel deposit", objection.hash);
+  logTx("One pilgrim objects to further spending", objection.hash);
 
   // The web form offers these funded accounts as example vendors.
-  const deployment = JSON.parse(await readFile(DEPLOYMENT, "utf8"));
+  const deployment = JSON.parse(await readFile(deploymentFile, "utf8"));
   const samples = {
     airline: cast.airline.publicKey(),
     hotel: cast.hotel.publicKey(),
     groups: [collecting.id, waiting.id],
   };
   await writeFile(
-    DEPLOYMENT,
+    deploymentFile,
     `${JSON.stringify({ ...deployment, samples }, null, 2)}\n`,
   );
 }

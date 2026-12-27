@@ -47,7 +47,7 @@ const CELLS: Cell[] = [
   {
     kind: "fact",
     value: "1 vote",
-    text: "for every paid seat, on every payment",
+    text: "per seat against all spending",
     icon: "vote",
   },
   {
@@ -58,7 +58,7 @@ const CELLS: Cell[] = [
   {
     kind: "step",
     title: "Travel, or get the rest back",
-    text: "The operator is paid last, after most of the group says it has departed. If the date passes first, the money left is shared back.",
+    text: "When most seats confirm departure, the operator gets only its fee. Pilgrims get the unspent budget back.",
   },
   {
     kind: "photo",
@@ -68,8 +68,8 @@ const CELLS: Cell[] = [
   },
   {
     kind: "fact",
-    value: "Last",
-    text: "is when the operator gets paid",
+    value: "Fee only",
+    text: "for the operator after departure",
     icon: FEE_ICON,
   },
 ];
@@ -231,7 +231,7 @@ export function Landing({ section }: { section?: string }) {
           <h2>Would you let this payment through?</h2>
           <p>
             Five pilgrims have paid for their seats. The operator wants to pay a
-            hotel. It takes three of them to stop it.
+            hotel. Three objections stop all spending.
           </p>
         </div>
         <Review />
@@ -275,7 +275,7 @@ export function Landing({ section }: { section?: string }) {
           <h2>Run a whole trip in two minutes</h2>
           <p>
             A practice account comes with test money. Start a group, pay for a
-            seat, object to a payment and take your refund.
+            seat, object to spending and take your refund.
           </p>
           <a className="button" href="#/new">
             <Drum>Start a practice group</Drum>

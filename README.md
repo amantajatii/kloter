@@ -1,6 +1,6 @@
 # Kloter
 
-**One vault for each Umrah group.** Kloter holds a pilgrim group's money on Stellar. It can only be spent on vendors named before anyone paid, within a cap for each cost category, after the pilgrims have had time to object. If the trip does not happen, pilgrims take back what is left without asking the travel operator.
+**One vault for each Umrah group.** Kloter holds a pilgrim group's money on Stellar. Vendor payments must stay within agreed caps and go to addresses named before anyone paid. Pilgrims can stop spending together and claim unspent money without asking the operator.
 
 *Kloter* is the Indonesian word for a departure group of pilgrims. Built for Stellar Hacks: Full Orbit, December 2026.
 
@@ -18,11 +18,12 @@ Kloter is a working model of those three missing rules.
 
 ## How it works
 
-1. **Open.** The operator creates a vault for one departure. Price, vendors, caps and deadlines can never change afterwards.
+1. **Open.** The operator creates a vault for one departure. Price, token, vendors, caps, fee and dates can never change afterwards.
 2. **Pay.** Pilgrims deposit, in installments if they like. Until the group is confirmed they can withdraw everything.
-3. **Confirm.** Once enough pilgrims have paid in full, the operator locks the seats.
-4. **Spend.** Each vendor payment waits in an objection window. If more than half the seats object, spending stops and refunds begin.
-5. **Settle.** When more than half the seats confirm that they departed, the remaining money goes to the operator. If the deadline passes first, it is shared back equally.
+3. **Confirm.** Once enough pilgrims have paid in full, the operator locks the seats before joining closes. Partial deposits can still be withdrawn in full.
+4. **Spend.** Each vendor payment waits at least 30 seconds. While the group is confirmed, each seat can object to all further spending, even without a pending bill. A pilgrim can withdraw that objection. Once more than half the seats object, spending stops permanently and refunds begin.
+5. **Settle.** From the departure time until the confirmation deadline, each seat can confirm departure once. A majority pays the operator only the agreed fee per seat. If the deadline passes first, anyone can start refunds and the operator gets no fee. The deadline must be within 730 days of creation.
+6. **Claim.** In either outcome, pending bills are cancelled. Each seat can claim an equal share of the remaining pool. The last claim gets the rounding remainder. Anyone can submit a claim, but the money always goes to the seat holder.
 
 Each departure is its own contract with its own balance, so money for one group cannot pay for another. The vault has no admin and no upgrade function.
 
@@ -38,10 +39,10 @@ npm run demo
 The demo creates new testnet accounts, issues its own test token (tUSDC), opens two departures on the live factory, and prints an explorer link for each main step. It shows:
 
 - the operator trying to pay double fares from group A's vault, and the contract refusing with `CapExceeded`
-- group B objecting to a hotel bill and taking back every deposit
-- group A's airline being paid, then the operator, after a majority confirms departure
+- two of group B's three seats stopping all spending after a hotel proposal. Each gets 1,000 tUSDC back
+- group A paying the airline 1,500 tUSDC. After departure votes, the operator gets 300 in fees and each pilgrim claims 400
 
-It checks the refusal code, both objections, each refund, the empty refund pool, the airline balance change and the final group status. Demo deadlines are seconds and minutes instead of weeks.
+It checks the refusal code, both objections, the final balances of all participants and both empty pools. Demo deadlines are seconds and minutes instead of weeks.
 
 To open the web app:
 
@@ -49,11 +50,12 @@ To open the web app:
 npm run web
 ```
 
-Open the address it prints. The landing page explains the idea and lets you stop a sample payment; the app is under **Groups**. To try every step yourself in a few minutes:
+Open the address it prints. The landing page explains the idea and lets you stop a sample payment. The app is under **Groups**. To try every step yourself in a few minutes:
 
 1. Choose **Start a group**, then sign in with a **practice account**. The app creates a testnet account in your browser and fills it with test money. There is nothing to install.
 2. Press **Next** through the five steps to create the example group, deposit the price of the one seat it needs, and confirm the trip.
-3. Propose a payment, object to it, and take your refund.
+3. Propose a payment. Choose **Object to further spending** to stop the group and take your refund. In a one-seat group this vote is final.
+4. For the other outcome, start a new group. Propose 20 XLM, wait two minutes and pay the vendor. Choose **I have departed** and claim the 70 XLM left after the 10 XLM fee. The example sets departure to now for practice only.
 
 You can also use your own Varial (formerly Freighter) wallet set to Testnet. Group pages can be read without signing in. Practice groups default to native test XLM. Other token contracts can report misleading symbols or balances. Check the token address before signing.
 
@@ -70,7 +72,7 @@ npm run deploy:testnet  # deploy your own factory after make build
 npm run seed            # restore sample groups and funded example vendors
 ```
 
-No environment variables are required. Optional overrides: `FACTORY_ID` and `RPC_URL` for scripts, `VITE_FACTORY` and `VITE_RPC_URL` for the web app.
+No environment variables are required. Scripts accept `FACTORY_ID` and `RPC_URL`. Set `DEPLOYMENT_FILE` for both deploy and seed to keep a separate deployment record. The web app accepts `VITE_FACTORY` and `VITE_RPC_URL`.
 
 ## On testnet
 
@@ -87,14 +89,23 @@ No environment variables are required. Optional overrides: `FACTORY_ID` and `RPC
 
 - **It is not a legal escrow account.** Regulation 38/2021 requires an account at an Islamic bank. Real use in Indonesia would need a licensed bank or payment partner, and rupiah deposits are not part of this prototype.
 - **Money paid to a vendor cannot be recovered.** Refunds cover only what is still in the vault.
-- **It cannot tell whether a vendor is genuine.** An operator could name an accomplice. Pilgrims can check the vendors before paying and object before each payment.
-- **Votes can be bought.** An operator could buy seats in its own group. Each one costs a full seat price, but a majority would control the outcome.
-- **Departure is decided by votes, not proof.** Pilgrims should confirm only after they have left, because confirming also releases unspent budget to the operator. If most pilgrims never vote, an honest operator loses its fee.
+- **Names are unverified.** Anyone can use an operator's name or name an accomplice as a vendor. Only join if you know more than half the group, and check the vendors before paying.
+- **Half the seats can prevent a stop.** Each seat has one standing objection for the whole group. If the operator buys at least half the seats, the others cannot stop payments to an accomplice vendor within the caps after the waiting period. The buyer can recover its own seat money through the vendor and its share of the remaining pool.
+- **A bought majority cannot take the unspent budget.** It can stop the trip or falsely confirm departure to release the agreed fee. Splitting or replacing bills never resets objections.
+- **The operator chooses the token.** Clawbacks and transfer fees can leave the vault short. The app marks every token except native XLM as unverified.
+- **The operator sets departure day.** It can fall before joining closes. The app marks this as practice only.
+- **Seats can be blocked.** Someone can pay for the remaining seats and withdraw just as joining closes if the operator has not locked them.
+- **The fee depends on honest votes.** Even after travelling, pilgrims can get more back by stopping spending or withholding enough votes to miss the deadline. A majority confirming departure cancels every unpaid bill. Operators should pay every bill before departure day and must trust the group to confirm the trip.
+- **Lost keys cannot be recovered.** A pilgrim who loses the only key loses access to their share, even if someone else submits the claim.
 - **A vault cannot be fixed.** With no admin and no upgrades, a bug in a live vault would stay there.
 - **Two groups created in the same few seconds compete for one number.** The factory numbers its vaults, so the later transaction fails without moving money. After a confirmed ledger failure the app and scripts prepare a fresh transaction, up to four attempts in total. A wallet asks for a new signature each time. If the outcome is unknown, check the original hash before trying again.
 - **Evidence is only a file hash.** The app does not store or check the invoice.
 - **Practice accounts are for testing only.** Their key stays in local storage after sign-out. Anyone using that browser can reopen the account. Choosing **Delete this account** removes its key and access to its test money.
 - **Signing with a browser wallet has not been tested yet.** Every step in the web app has been run on testnet with a practice account.
+
+## Security review
+
+An internal, AI-assisted review found and fixed ways to divert unspent money, confirm departure early and bypass objections by splitting or replacing bills. The attack cases are kept as tests in [attacks.rs](contracts/vault/src/attacks.rs). This work does not constitute an independent audit.
 
 ## Code
 

@@ -1,5 +1,5 @@
-import { addr, u32, type Vault } from "./chain";
-import { actions, categories, paymentMessage, majority, money } from "./domain";
+import { u32, type Vault } from "./chain";
+import { actions, categories, paymentMessage, money } from "./domain";
 import { Address, Confirm, type Session } from "./shared";
 
 const STATES = ["Waiting", "Paid", "Cancelled"];
@@ -13,7 +13,6 @@ export function Payments({
   run,
   time: t,
 }: Session & { v: Vault; time: bigint }) {
-  const needed = majority(v.s.seats);
   const ordered = [...v.payments].sort(
     (a, b) => a.status - b.status || b.id - a.id,
   );
@@ -22,8 +21,7 @@ export function Payments({
       <h2>Payments to vendors</h2>
       <ul className="payments">
         {ordered.map((p) => {
-          const voted = v.votes.has(p.id);
-          const a = actions(v.c, v.s, account, v.person, t, p, voted);
+          const a = actions(v.c, v.s, account, v.person, t, p);
 
           return (
             <li key={p.id}>
@@ -38,45 +36,10 @@ export function Payments({
                     : STATES[p.status]}
                 </span>
               </div>
-              {p.status === 0 ? (
-                <p>
-                  {paymentMessage(p, v.c.settle_deadline, t)}{" "}
-                  {t < p.execute_after && (
-                    <>
-                      {p.objections} of {needed} objections needed to stop it.
-                    </>
-                  )}
-                </p>
-              ) : (
-                <p>
-                  {p.objections === 1
-                    ? "1 pilgrim objected."
-                    : `${p.objections} pilgrims objected.`}
-                </p>
+              {p.status === 0 && (
+                <p>{paymentMessage(p, v.c.settle_deadline, t)}</p>
               )}
-              {voted && <p>You objected to this payment.</p>}
               <div className="actions">
-                {a.object && (
-                  <Confirm
-                    label="Object to this payment"
-                    tone="danger"
-                    busy={busy}
-                    question={
-                      p.objections + 1 >= needed
-                        ? "Your objection reaches the majority. All spending stops for good and refunds start."
-                        : "You cannot take an objection back."
-                    }
-                    onConfirm={() =>
-                      run(
-                        "Your objection is recorded.",
-                        v.id,
-                        "object",
-                        addr(account),
-                        u32(p.id),
-                      )
-                    }
-                  />
-                )}
                 {a.execute && (
                   <button
                     type="button"
@@ -99,7 +62,7 @@ export function Payments({
                     label="Cancel payment"
                     tone="quiet"
                     busy={busy}
-                    question="The vendor will not be paid. You can propose it again."
+                    question="Cancelling this payment leaves group objections in place."
                     onConfirm={() =>
                       run(
                         "The payment is cancelled.",

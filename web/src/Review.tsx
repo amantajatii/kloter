@@ -19,11 +19,11 @@ export function Review() {
   const message = {
     waiting:
       objected.length === 0
-        ? "The hotel is not paid yet. Tap a pilgrim to object."
-        : `${left} more ${left === 1 ? "objection" : "objections"} and the payment stops.`,
+        ? "The hotel is not paid yet. Tap to object. Tap again to take it back."
+        : `${left} more ${left === 1 ? "objection" : "objections"} and all spending stops.`,
     stopped:
       "Stopped. The hotel gets nothing and all 5 pilgrims can take their money back.",
-    ready: "Time is up. The hotel can now be paid.",
+    ready: "The hotel can now be paid. You can still object until it is paid.",
   }[outcome];
 
   return (
@@ -43,8 +43,14 @@ export function Review() {
               <button
                 type="button"
                 aria-pressed={on}
-                disabled={on || outcome !== "waiting"}
-                onClick={() => setObjected([...objected, name])}
+                disabled={outcome === "stopped"}
+                onClick={() =>
+                  setObjected(
+                    on
+                      ? objected.filter((x) => x !== name)
+                      : [...objected, name],
+                  )
+                }
               >
                 {name}
                 <span>

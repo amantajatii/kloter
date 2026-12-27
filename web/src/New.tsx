@@ -134,8 +134,8 @@ export function New({ account, busy, run, signIn }: Session) {
             <>{config.max_seats} seats maximum. All money is test money.</>
           ) : (
             <>
-              <strong>Practice mode.</strong> Check the details before creating
-              your group. All money is test money.
+              <strong>Practice mode.</strong> This example is ready to use. All
+              money is test money.
             </>
           )}
         </p>
@@ -156,7 +156,7 @@ export function New({ account, busy, run, signIn }: Session) {
           {step < LAST
             ? "Next"
             : account
-              ? "Create the group"
+              ? "Create group"
               : "Sign in to create"}
           <ArrowIcon direction="right" />
         </button>

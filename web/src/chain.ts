@@ -160,6 +160,9 @@ export async function group(id: string) {
     !Array.isArray(s.lines) ||
     !Array.isArray(c.budget) ||
     typeof s.pool !== "bigint" ||
+    typeof c.departs_at !== "bigint" ||
+    typeof s.operator_paid !== "bigint" ||
+    typeof s.refunded !== "bigint" ||
     ![0, 1, 2, 3].includes(s.status)
   )
     throw new Notice("This is not a Kloter vault.");
@@ -172,7 +175,7 @@ export async function vault(id: string, wallet: string) {
   const g = await group(id);
   const person = wallet ? await membership(id, wallet) : undefined;
   const payments: Payment[] = [];
-  const votes = new Set<number>();
+
   if (!Number.isSafeInteger(g.s.payment_count) || g.s.payment_count < 0)
     throw new Notice("This is not a Kloter vault.");
   const limit = g.s.payment_count;
@@ -180,31 +183,8 @@ export async function vault(id: string, wallet: string) {
     const page = await read<Payment[]>(id, "payments", u32(i), u32(20));
     payments.push(...page);
     if (!page.length) break;
-    if (person?.seated) {
-      const keys = page
-        .filter((p) => p.status === 0)
-        .map((p) =>
-          xdr.LedgerKey.contractData(
-            new xdr.LedgerKeyContractData({
-              contract: Address.fromString(id).toScAddress(),
-              key: xdr.ScVal.scvVec([
-                xdr.ScVal.scvSymbol("Vote"),
-                u32(p.id),
-                addr(wallet),
-              ]),
-              durability: xdr.ContractDataDurability.persistent,
-            }),
-          ),
-        );
-      if (keys.length)
-        for (const entry of (
-          await fresh(() => server.getLedgerEntries(...keys))
-        ).entries)
-          if (entry.key.type === "contractData")
-            votes.add(scValToNative(entry.key.contractData.key)[1]);
-    }
   }
-  return { ...g, wallet, person, payments, votes };
+  return { ...g, wallet, person, payments };
 }
 const CREATE = "create_departure";
 
@@ -291,6 +271,7 @@ export function encode(c: Config) {
     min_seats: u32(c.min_seats),
     max_seats: u32(c.max_seats),
     join_deadline: time(c.join_deadline),
+    departs_at: time(c.departs_at),
     settle_deadline: time(c.settle_deadline),
     objection_period: time(c.objection_period),
     budget: xdr.ScVal.scvVec(

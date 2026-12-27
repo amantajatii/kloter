@@ -14,7 +14,7 @@ const messages = [
   "Maximum seats must be between the minimum and 500.",
   "Joining has closed.",
   "Settlement must follow joining.",
-  "The objection period must be positive.",
+  "Allow at least 30 seconds for objections.",
   "The objection period must fit between deadlines.",
   "This value exceeds the contract limit.",
   "Vault data is missing.",
@@ -32,14 +32,17 @@ const messages = [
   "Payment not found.",
   "This payment is no longer pending.",
   "You need a locked seat.",
-  "Objections have closed.",
+  "You have no objection to take back.",
   "You already objected.",
   "The objection period is still open.",
   "The departure deadline has passed.",
   "You already confirmed departure.",
   "Refunds cannot start yet.",
-  "Refunds have not started.",
+  "There is nothing to claim.",
   "This refund was already claimed.",
+  "Choose a departure before the confirmation deadline.",
+  "Choose a deadline within two years.",
+  "Wait until departure day to confirm you have left.",
 ];
 export class Notice extends Error {}
 export function explain(e: unknown) {

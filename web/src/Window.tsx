@@ -14,13 +14,17 @@ const HELD = [
     icon: FEE_ICON,
     name: "Operator",
     amount: "500",
-    state: "Paid last",
+    state: "Fee only",
     tone: "held",
   },
 ];
 const PAYMENTS = [
   { name: "Airline, tickets", amount: "2,000", state: "Paid" },
-  { name: "Hotel, first deposit", amount: "2,000", state: "2 of 3 objections" },
+  {
+    name: "Hotel, first deposit",
+    amount: "2,000",
+    state: "2 of 3 group objections",
+  },
 ];
 
 /** A drawn example of a group page, matching the numbers used on this page. */
