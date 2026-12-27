@@ -16,7 +16,14 @@ import { useBarMotion } from "./motion";
 import { NextStep } from "./NextStep";
 import { Badge, SplitBar, TestMode } from "./parts";
 import { Payments } from "./Payments";
-import { Address, ReadError, useClock, useRead, type Session } from "./shared";
+import {
+  Address,
+  ExternalIcon,
+  ReadError,
+  useClock,
+  useRead,
+  type Session,
+} from "./shared";
 
 /** Deadline and refund rule, before anyone is asked for money. */
 function KeyFacts({ v, t }: { v: Vault; t: bigint }) {
@@ -249,6 +256,15 @@ function Rules({ v }: { v: Vault }) {
       text: `If most seats confirm departure by ${when(c.settle_deadline)}, the operator gets its fee. Pilgrims share everything left either way.`,
     },
   ];
+  const addresses: [label: string, id: string][] = [
+    ["Vault", v.id],
+    ["Operator", c.operator],
+    ["Token", c.token],
+    ...s.lines.map((line): [string, string] => [
+      categories[line.category] + " vendor",
+      line.vendor,
+    ]),
+  ];
   return (
     <section className="block">
       <h2>How your money is protected</h2>
@@ -260,35 +276,42 @@ function Rules({ v }: { v: Vault }) {
           </li>
         ))}
       </ol>
-      <a href={explorer + "contract/" + v.id} target="_blank" rel="noreferrer">
-        See every transaction
-      </a>
-      <p className="help">
-        A new group can take a minute to show up in the explorer.
-      </p>
-      <details>
-        <summary>Check every address yourself</summary>
-        <dl className="facts">
-          {(
-            [
-              ["Vault", v.id],
-              ["Operator", c.operator],
-              ["Token", c.token],
-              ...s.lines.map(
-                (line) =>
-                  [categories[line.category] + " vendor", line.vendor] as const,
-              ),
-            ] as const
-          ).map(([label, id]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>
-                <Address id={id} full />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </details>
+      <div className="checks">
+        <a
+          href={explorer + "contract/" + v.id}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span>
+            <strong>See every transaction</strong>
+            <span>
+              Opens the public explorer. A new group can take a minute to show
+              up.
+            </span>
+          </span>
+          <ExternalIcon />
+        </a>
+        <details>
+          <summary>
+            <span>
+              <strong>Check every address yourself</strong>
+              <span>
+                The {addresses.length} addresses this group can never change.
+              </span>
+            </span>
+          </summary>
+          <dl className="facts">
+            {addresses.map(([label, id]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>
+                  <Address id={id} full />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      </div>
     </section>
   );
 }

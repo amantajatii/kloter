@@ -218,13 +218,68 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
-  margin: 8px 0 20px;
+  margin: 18px 0 20px;
   padding: 0;
   list-style: none;
 }
 .protections p {
   margin-top: 4px;
   color: var(--muted);
+}
+/* Ways to check the group, one ruled row each */
+.checks {
+  margin: 28px 0 -12px;
+}
+.checks > a,
+.checks summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  padding: 16px 0;
+  border-top: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+}
+.checks > a strong,
+.checks summary strong {
+  display: block;
+  font-weight: 600;
+}
+.checks > a span span,
+.checks summary span span {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.checks summary:hover {
+  text-decoration: none;
+}
+.checks > a:hover strong,
+.checks summary:hover strong {
+  color: var(--accent-text);
+}
+.checks > a > .icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.checks .facts {
+  padding-bottom: 20px;
+}
+.checks details {
+  interpolate-size: allow-keywords;
+}
+.checks details::details-content {
+  height: 0;
+  overflow: clip;
+  transition:
+    height 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    content-visibility 320ms allow-discrete;
+}
+.checks details[open]::details-content {
+  height: auto;
 }
 /* Payment panel */
 .next .help,
