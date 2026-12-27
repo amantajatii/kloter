@@ -110,18 +110,20 @@ export function New({ account, busy, run, signIn }: Session) {
             <p>{hint}</p>
           </div>
         </div>
-        <fieldset className="stage-body" disabled={busy} key={step}>
-          <legend className="sr">{title}</legend>
-          <View
-            draft={draft}
-            config={config}
-            symbol={symbol}
-            d={d}
-            errors={errors}
-            tokenError={asset.error}
-            edit={(patch: Partial<Draft>) => setDraft({ ...draft, ...patch })}
-          />
-        </fieldset>
+        <div className="stage-scroll" key={step}>
+          <fieldset className="stage-body" disabled={busy}>
+            <legend className="sr">{title}</legend>
+            <View
+              draft={draft}
+              config={config}
+              symbol={symbol}
+              d={d}
+              errors={errors}
+              tokenError={asset.error}
+              edit={(patch: Partial<Draft>) => setDraft({ ...draft, ...patch })}
+            />
+          </fieldset>
+        </div>
       </div>
 
       <div className="stage-foot">

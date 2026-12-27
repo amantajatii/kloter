@@ -73,6 +73,7 @@ main.full {
 .stage {
   display: grid;
   grid-template-columns: minmax(0, 0.72fr) minmax(0, 1fr);
+  min-height: 0;
   overflow: hidden;
 }
 .lead {
@@ -103,8 +104,11 @@ main.full {
   margin-top: 18px;
   font-size: 1.125rem;
 }
+.stage-scroll {
+  display: grid;
+}
 .stage-body {
-  align-self: center;
+  margin-block: auto;
   max-width: 940px;
   padding: clamp(28px, 6vh, 72px) var(--edge) clamp(28px, 6vh, 72px)
     clamp(24px, 4vw, 72px);
@@ -414,6 +418,23 @@ body:has(.wizard) .toasts {
   color: var(--muted);
   font-weight: 400;
 }
+/* A tall step scrolls beside the picture, so the page never changes width. */
+@media (min-width: 1001px) and (min-height: 620px) {
+  .wizard {
+    height: calc(100svh - 65px);
+  }
+  .stage-scroll {
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+}
+@media (max-width: 1000px), (max-height: 619px) {
+  html:has(.wizard) {
+    scrollbar-gutter: stable;
+  }
+}
 @media (max-width: 1280px) {
   .cards.four {
     grid-template-columns: 1fr 1fr;
@@ -452,7 +473,7 @@ body:has(.wizard) .toasts {
     mask: linear-gradient(90deg, transparent, #000);
   }
   .stage-body {
-    align-self: start;
+    margin-block: 0;
     padding: 28px var(--edge) 36px;
   }
   .steps {

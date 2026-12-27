@@ -495,7 +495,6 @@ export function useStepMotion(
           items,
           {
             autoAlpha: 0,
-            y: 18,
             filter: "blur(8px)",
             duration: 0.55,
             stagger: { amount: 0.28 },
