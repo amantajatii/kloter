@@ -229,7 +229,8 @@ button:disabled {
   cursor: not-allowed;
 }
 /* A locked main action loses its colour, so it never looks ready to press. */
-.primary:disabled {
+.primary:disabled,
+.danger:disabled {
   background: rgb(var(--tone) / 0.14);
   color: var(--muted);
   opacity: 1;
