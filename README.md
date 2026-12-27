@@ -78,12 +78,14 @@ No environment variables are required. Scripts accept `FACTORY_ID` and `RPC_URL`
 
 | What | Where |
 |---|---|
-| Factory | [`CD24UJGO…U6Y737WC`](https://stellar.expert/explorer/testnet/contract/CD24UJGO4UHZWBEZBLY6E7JT26M2VTK5OAN6QNSDLL5QPFIAU6Y737WC) |
-| Departure A, completed | [`CDG3H7FI…4G5WRH2N`](https://stellar.expert/explorer/testnet/contract/CDG3H7FID4LM7SVVGN6OZ2RT4RZZ344KL5UZEITNURA6C5MH4G5WRH2N) |
-| Departure B, refunded | [`CAL3J5YR…7IRM5CFN`](https://stellar.expert/explorer/testnet/contract/CAL3J5YREII3PICJ3PIR6YX4VR42RM35DXPV52J62RINEH3T7IRM5CFN) |
-| Objection that stopped group B's spending | [`8643130f…0c5e9b84`](https://stellar.expert/explorer/testnet/tx/8643130f33fa73d1c9e0fecb8e8497104e07903c968331817fa00c060c5e9b84) |
-| A refund to a group B pilgrim | [`3bd9efcd…6e327624`](https://stellar.expert/explorer/testnet/tx/3bd9efcd10fee055a3f7ab7881451440cb3b278a01fda35f7d537eca6e327624) |
-| Airline paid after the objection window | [`65478506…870475f8`](https://stellar.expert/explorer/testnet/tx/6547850613ed0671a2f36773bc4c80a4443aaab2bc4dafc6f1faf14b870475f8) |
+| Factory | [`CDZ2AWKU…LHPDKFWA`](https://stellar.expert/explorer/testnet/contract/CDZ2AWKUDTM7FJPGNI3MDSTRU5ZFU5RZXDZDGMOV5IGCKKPTLHPDKFWA) |
+| Departure A, completed | [`CBIAKNUC…V3Y7VXKL`](https://stellar.expert/explorer/testnet/contract/CBIAKNUCPVS4QCDGV4GFSK6XQQ5ET5BGJZCGJW5NCP7NKMQAV3Y7VXKL) |
+| Airline paid after the objection window | [`b75211bb…77abb194`](https://stellar.expert/explorer/testnet/tx/b75211bb75b0a62b9b6b928410ed691ee160fde4dd6b1838b9c3140977abb194) |
+| Vote that completed departure A and paid only the fee | [`0318d947…33ae32b0`](https://stellar.expert/explorer/testnet/tx/0318d9473a6c16207b5734a2130ef8b534d7adfff6698290b2ff192a33ae32b0) |
+| Unspent budget back to a group A pilgrim | [`16df28d0…3628fb77`](https://stellar.expert/explorer/testnet/tx/16df28d06de8c844910a800dbb748601e03a2455361baecf84afd5c53628fb77) |
+| Departure B, stopped and refunded | [`CABN4RZF…W4GPIP2W`](https://stellar.expert/explorer/testnet/contract/CABN4RZFS2GZRBMABXEF72IUG5T5QCD6KLGNVT2AVIEYTBM7W4GPIP2W) |
+| Objection that stopped group B's spending | [`7bf9d0f3…367308f8`](https://stellar.expert/explorer/testnet/tx/7bf9d0f3089d89b50ea11ee312752d829399dd514a8233db2eb39241367308f8) |
+| Refund to a group B pilgrim | [`0be1dae7…5eab1f7b`](https://stellar.expert/explorer/testnet/tx/0be1dae7fbffc246169aaf7e3e26e89e918978d6a3f30e87200787b45eab1f7b) |
 
 ## What it does not do
 
