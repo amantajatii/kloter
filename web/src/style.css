@@ -686,6 +686,10 @@ dialog::backdrop {
   background: transparent;
   color: var(--ink);
 }
+.signin-text .signin-hint {
+  margin-top: -14px;
+  text-align: center;
+}
 .signin-wallet:hover:not(:disabled) {
   background: var(--field);
 }

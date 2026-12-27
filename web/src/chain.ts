@@ -28,10 +28,11 @@ export const factory: string =
   import.meta.env.VITE_FACTORY || deployment.factory;
 export const network: string =
   import.meta.env.VITE_NETWORK_PASSPHRASE || Networks.TESTNET;
-export const server = new rpc.Server(
-  import.meta.env.VITE_RPC_URL || "https://soroban-testnet.stellar.org",
-  { timeout: 15000 },
-);
+const rpcUrl: string =
+  import.meta.env.VITE_RPC_URL || "https://soroban-testnet.stellar.org";
+export const server = new rpc.Server(rpcUrl, { timeout: 15000 });
+/** First try of a read. The public RPC sometimes never answers a request. */
+const impatient = new rpc.Server(rpcUrl, { timeout: 5000 });
 export const explorer = "https://stellar.expert/explorer/testnet/";
 export const u32 = xdr.ScVal.scvU32;
 export const addr = (id: string) => Address.fromString(id).toScVal();
@@ -59,7 +60,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function simulate(tx: ReturnType<typeof build>) {
   for (let i = 1; ; i += 1) {
     try {
-      return await server.simulateTransaction(tx);
+      return await (i === 1 ? impatient : server).simulateTransaction(tx);
     } catch (e) {
       if (i === NETWORK_TRIES) throw e;
       await wait(NETWORK_WAIT_MS * 2 ** (i - 1));

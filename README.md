@@ -105,7 +105,7 @@ No environment variables are required. Scripts accept `FACTORY_ID` and `RPC_URL`
 - **Two groups created in the same few seconds compete for one number.** The factory numbers its vaults, so the later transaction fails without moving money. After a confirmed ledger failure the app and scripts prepare a fresh transaction, up to four attempts in total. A wallet asks for a new signature each time. If the outcome is unknown, check the original hash before trying again.
 - **Evidence is only a file hash.** The app does not store or check the invoice.
 - **Practice accounts are for testing only.** Their key stays in local storage after sign-out. Anyone using that browser can reopen the account. Choosing **Delete this account** removes its key and access to its test money.
-- **Signing with a browser wallet has not been tested yet.** Every step in the web app has been run on testnet with a practice account.
+- **Browser wallets are only partly tested.** Signing in and paying for a seat have been done with a Varial wallet on testnet. The other steps have been run with practice accounts only.
 
 ## Security review
 

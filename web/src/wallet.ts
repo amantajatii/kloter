@@ -5,7 +5,7 @@ import {
 import { StellarWalletsKit as Kit } from "@creit.tech/stellar-wallets-kit/sdk";
 import { VarialModule } from "@creit.tech/stellar-wallets-kit/modules/varial";
 import { network } from "./chain";
-import { Notice } from "./errors";
+import { Notice, wrongNetwork } from "./errors";
 
 Kit.init({
   modules: [new VarialModule()],
@@ -35,8 +35,8 @@ const THEME: SwkAppTheme = {
 Kit.setTheme(THEME);
 
 async function requireNetwork(): Promise<void> {
-  if ((await Kit.getNetwork()).networkPassphrase !== network)
-    throw new Notice("Switch your wallet to Stellar Testnet, then try again.");
+  const { networkPassphrase } = await Kit.getNetwork();
+  if (networkPassphrase !== network) throw wrongNetwork(networkPassphrase);
 }
 
 export async function openWallet(): Promise<string> {

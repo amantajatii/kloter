@@ -1,3 +1,4 @@
+import { Networks } from "@stellar/stellar-sdk";
 import { UnknownReceipt } from "../../scripts/receipt.ts";
 const messages = [
   "",
@@ -45,6 +46,15 @@ const messages = [
   "Wait until departure day to confirm you have left.",
 ];
 export class Notice extends Error {}
+
+const NETWORK_NAMES: Record<string, string> = {
+  [Networks.PUBLIC]: "Main Net",
+  [Networks.FUTURENET]: "Futurenet",
+};
+export const wrongNetwork = (passphrase: string) =>
+  new Notice(
+    `Your wallet is on ${NETWORK_NAMES[passphrase] ?? "another network"}. Open it, switch to Test Net, then try again.`,
+  );
 export function explain(e: unknown) {
   if (e instanceof Notice || e instanceof UnknownReceipt) return e.message;
   const text =

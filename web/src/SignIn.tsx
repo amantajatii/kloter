@@ -109,6 +109,7 @@ export function SignIn({
           >
             I have a Varial (Freighter) wallet
           </button>
+          <p className="help signin-hint">Switch it to Test Net first.</p>
         </div>
       </div>
     </dialog>

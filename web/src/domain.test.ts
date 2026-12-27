@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextStep } from "./NextStep";
 import { describe, it, expect } from "vitest";
-import { contract, scValToNative } from "@stellar/stellar-sdk";
+import { contract, Networks, scValToNative } from "@stellar/stellar-sdk";
 import {
   actions,
   claimAmount,
@@ -29,7 +29,7 @@ import {
   toggleCost,
   unassigned,
 } from "./draft";
-import { explain } from "./errors";
+import { explain, wrongNetwork } from "./errors";
 import { encode, factory } from "./chain";
 const c: Config = {
   name: "Group",
@@ -228,6 +228,10 @@ describe("ledger", () => {
     expect(
       actions(c, refund, "other", { ...p, refunded: true }, 90n).claim,
     ).toBe(false);
+  });
+  it("names the network the wallet is on", () => {
+    expect(explain(wrongNetwork(Networks.PUBLIC))).toContain("Main Net");
+    expect(explain(wrongNetwork("custom"))).toContain("another network");
   });
   it("maps all known contract errors and wallet refusal", () => {
     for (const code of [
