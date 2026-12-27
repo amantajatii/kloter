@@ -4,7 +4,8 @@ header {
 }
 header nav {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto 1fr auto;
+  gap: 28px;
   height: 64px;
 }
 .brand {
@@ -50,6 +51,7 @@ header nav {
 }
 
 /* Every tool is a ruled cell as tall as the bar */
+.tools > a,
 .tools > button,
 .menu > summary {
   display: flex;
@@ -64,12 +66,14 @@ header nav {
   color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
   list-style: none;
   cursor: pointer;
   transition: background-color 160ms ease-out;
 }
-.tools > :last-child > summary,
-.tools:not(:has(.pages[open])) > :nth-last-child(2) > summary {
+.tools > :last-child:not(.cta, .menu),
+.tools > .menu:last-child > summary {
   border-right: 1px solid var(--rule);
 }
 .menu > summary::-webkit-details-marker {
@@ -100,14 +104,14 @@ header nav {
 .menu[open] .chevron {
   rotate: 180deg;
 }
-.tools > .signin-open {
-  padding-inline: 24px;
-  background: var(--ink);
-  color: var(--night);
-}
-.tools > .signin-open:hover:not(:disabled) {
+.tools > .cta {
+  padding-inline: 26px;
+  border: 0;
   background: var(--accent);
   color: #08090b;
+}
+.tools > .cta:hover {
+  background: #ff7d3c;
 }
 .account-mark {
   width: 14px;
@@ -153,10 +157,8 @@ header nav {
   color: var(--accent-text);
 }
 @media (max-width: 860px) {
-  header nav {
-    grid-template-columns: 1fr auto;
-  }
-  .links {
+  .links a,
+  .tools > .start {
     display: none;
   }
   .pages {
@@ -177,11 +179,9 @@ header nav {
   .account {
     position: static;
   }
-  .tools > .signin-open {
-    padding-inline: 16px;
-  }
   header nav {
     position: relative;
+    gap: 0;
   }
 }
 

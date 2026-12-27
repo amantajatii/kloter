@@ -4,23 +4,8 @@ import { useTheme } from "./theme";
 
 export type Account = { address: string; kind: "practice" | "wallet" };
 
-const LINKS = [
-  { href: "#/how", label: "How it works" },
-  { href: "#/app", label: "Groups" },
-  { href: "#/new", label: "Start a group" },
-];
-
-function Links({ route }: { route: string }) {
-  return LINKS.map(({ href, label }) => (
-    <a
-      key={href}
-      href={href}
-      aria-current={route === href ? "page" : undefined}
-    >
-      {label}
-    </a>
-  ));
-}
+/** The landing page explains, the app is for groups, the form keeps focus. */
+export type Place = "landing" | "app" | "form";
 
 /** A panel under its button that closes on Escape, a click outside or a visit. */
 function Menu({
@@ -124,24 +109,32 @@ function AccountMenu({
   );
 }
 
+function GroupsLink({ route }: { route: string }) {
+  const current = route === "#/app" ? "page" : "true";
+  return (
+    <a href="#/app" aria-current={current}>
+      Groups
+    </a>
+  );
+}
+
 export function Header({
   route,
-  over,
+  place,
   account,
   busy,
   signIn,
   signOut,
 }: {
   route: string;
-  /** Floats above the landing page instead of taking its own space. */
-  over: boolean;
+  place: Place;
   account: Account | null;
   busy: boolean;
   signIn: () => void;
   signOut: () => void;
 }) {
   return (
-    <header className={over ? "over" : ""}>
+    <header className={place === "landing" ? "over" : ""}>
       <nav aria-label="Main">
         <a href="#/" className="brand">
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -153,33 +146,41 @@ export function Header({
           Kloter
         </a>
         <div className="links">
-          <Links route={route} />
+          {place === "landing" && <a href="#/how">How it works</a>}
+          {place === "app" && <GroupsLink route={route} />}
         </div>
         <div className="tools">
           <ThemeButton />
-          {account ? (
+          {place === "landing" ? (
+            <a className="cta" href="#/app">
+              Open app
+            </a>
+          ) : account ? (
             <AccountMenu account={account} busy={busy} signOut={signOut} />
           ) : (
-            <button
-              type="button"
-              className="signin-open"
-              disabled={busy}
-              onClick={signIn}
-            >
+            <button type="button" disabled={busy} onClick={signIn}>
               Sign in
             </button>
           )}
-          <Menu
-            className="pages"
-            label="Pages"
-            button={
-              <svg viewBox="0 0 20 20" aria-hidden="true">
-                <path d="M3 7h14M3 13h14" />
-              </svg>
-            }
-          >
-            <Links route={route} />
-          </Menu>
+          {place === "app" && (
+            <>
+              <a className="cta start" href="#/new">
+                Start a group
+              </a>
+              <Menu
+                className="pages"
+                label="Pages"
+                button={
+                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                    <path d="M3 7h14M3 13h14" />
+                  </svg>
+                }
+              >
+                <GroupsLink route={route} />
+                <a href="#/new">Start a group</a>
+              </Menu>
+            </>
+          )}
         </div>
       </nav>
     </header>

@@ -246,8 +246,11 @@ button:disabled {
 .intro p {
   max-width: 58ch;
 }
-.intro .button {
-  flex: none;
+/* The header already offers this on wide screens. */
+@media (min-width: 861px) {
+  .intro .button {
+    display: none;
+  }
 }
 .groups > section {
   margin-bottom: 40px;
@@ -574,7 +577,8 @@ dialog {
   border: 0;
   background: transparent;
   color: var(--ink);
-  overflow: visible;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
 }
 dialog::backdrop {
   background: rgb(8 9 11 / 0.78);

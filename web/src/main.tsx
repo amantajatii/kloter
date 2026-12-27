@@ -135,7 +135,7 @@ function App() {
     <>
       <Header
         route={route}
-        over={onLanding}
+        place={onLanding ? "landing" : route === "#/new" ? "form" : "app"}
         account={account}
         busy={busy}
         signIn={session.signIn}
