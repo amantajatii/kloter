@@ -141,7 +141,10 @@ function App() {
         signIn={session.signIn}
         signOut={() => void signOut()}
       />
-      <main ref={main} className={onLanding ? "wide" : ""}>
+      <main
+        ref={main}
+        className={onLanding ? "wide" : route === "#/new" ? "full" : ""}
+      >
         <Boundary key={onLanding ? "landing" : route}>
           {route === "#/new" ? (
             <New {...session} />
@@ -154,7 +157,7 @@ function App() {
           )}
         </Boundary>
       </main>
-      <Footer />
+      {route !== "#/new" && <Footer />}
       <SignIn handle={dialog} signIn={choose} />
       <div
         className="toasts"
