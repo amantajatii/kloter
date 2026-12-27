@@ -116,4 +116,4 @@ Kloter differs in keeping a separate vault for each departure, letting the group
 
 ## License
 
-[MIT](LICENSE) for this repository's code. Photos in `web/public/photos` come from Unsplash under the [Unsplash License](https://unsplash.com/license). The fonts, Bricolage Grotesque and Figtree, use the SIL Open Font License. Animation uses [GSAP](https://gsap.com/standard-license) under its own free licence.
+[MIT](LICENSE) for this repository's code. Photos in `web/public/photos` come from Unsplash under the [Unsplash License](https://unsplash.com/license). The fonts, Bricolage Grotesque and Figtree, use the SIL Open Font License. Animation uses [GSAP](https://gsap.com/standard-license) under its own free licence, with [Lenis](https://github.com/darkroomengineering/lenis) (MIT) for smooth scrolling.

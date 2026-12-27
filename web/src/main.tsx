@@ -1,13 +1,6 @@
 import { Buffer } from "buffer";
 import { createRoot } from "react-dom/client";
-import {
-  Component,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Home } from "./Home";
 import { Credits, Landing } from "./Landing";
 import { New } from "./New";
@@ -15,6 +8,8 @@ import { VaultPage } from "./Vault";
 import { explorer, submit } from "./chain";
 import { explain } from "./errors";
 import { openPractice, savedPractice, signPractice } from "./practice";
+import { SignIn, type SignInHandle } from "./SignIn";
+import { usePageMotion } from "./motion";
 import { short, type Call, type Session } from "./shared";
 import "@fontsource-variable/bricolage-grotesque";
 import "@fontsource-variable/figtree";
@@ -47,50 +42,12 @@ function restore(): Account | null {
   return address ? { address, kind: "practice" } : null;
 }
 
-function SignIn({
-  busy,
-  choose,
-  dialog,
-}: {
-  busy: boolean;
-  choose: (kind: Account["kind"]) => void;
-  dialog: RefObject<HTMLDialogElement | null>;
-}) {
-  return (
-    <dialog ref={dialog} aria-labelledby="signin-title">
-      <h2 id="signin-title">How do you want to try Kloter?</h2>
-      <button
-        type="button"
-        className="choice"
-        disabled={busy}
-        onClick={() => choose("practice")}
-      >
-        <strong>Use a practice account</strong>
-        Nothing to install. We create a test account in this browser, filled
-        with test money.
-      </button>
-      <button
-        type="button"
-        className="choice"
-        disabled={busy}
-        onClick={() => choose("wallet")}
-      >
-        <strong>Use my own wallet</strong>
-        For people who have the Varial (Freighter) extension set to Testnet.
-      </button>
-      <form method="dialog">
-        <button className="quiet">Cancel</button>
-      </form>
-    </dialog>
-  );
-}
-
 function App() {
   const [route, navigate] = useState(location.hash);
   const [account, setAccount] = useState<Account | null>(restore);
   const [toast, show] = useState<Toast | null>(null);
   const [revision, refresh] = useState(0);
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<SignInHandle>(null);
   const busy = toast?.tone === "busy";
 
   useEffect(() => {
@@ -109,14 +66,6 @@ function App() {
   }, [toast]);
 
   async function choose(kind: Account["kind"]) {
-    dialog.current?.close();
-    show({
-      tone: "busy",
-      text:
-        kind === "practice"
-          ? "Creating your practice account…"
-          : "Check your wallet…",
-    });
     try {
       const address =
         kind === "practice"
@@ -124,8 +73,9 @@ function App() {
           : await (await import("./wallet")).openWallet();
       setAccount({ address, kind });
       show({ tone: "done", text: "You are signed in." });
+      return "";
     } catch (e) {
-      show({ tone: "error", text: explain(e) });
+      return explain(e);
     }
   }
 
@@ -137,7 +87,7 @@ function App() {
   }
 
   async function perform(done: string, ...[id, method, ...args]: Call) {
-    if (!account) return dialog.current?.showModal();
+    if (!account) return dialog.current?.open();
     show({
       tone: "busy",
       text:
@@ -169,14 +119,16 @@ function App() {
     account: account?.address ?? "",
     busy,
     revision,
-    signIn: () => dialog.current?.showModal(),
+    signIn: () => dialog.current?.open(),
     run: (...call) => void perform(...call),
   };
 
+  const main = useRef<HTMLElement>(null);
   const onLanding = !/^#\/(app|new|vault\/)/.test(route);
+  usePageMotion(main, onLanding ? "" : route);
   return (
     <>
-      <header>
+      <header className={onLanding ? "over" : ""}>
         <nav aria-label="Main">
           <a href="#/" className="brand">
             <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -229,7 +181,7 @@ function App() {
           )}
         </nav>
       </header>
-      <main className={onLanding ? "wide" : ""}>
+      <main ref={main} className={onLanding ? "wide" : ""}>
         <Boundary key={onLanding ? "landing" : route}>
           {route === "#/new" ? (
             <New {...session} />
@@ -250,11 +202,7 @@ function App() {
         </p>
         <Credits />
       </footer>
-      <SignIn
-        busy={busy}
-        choose={(kind) => void choose(kind)}
-        dialog={dialog}
-      />
+      <SignIn handle={dialog} signIn={choose} />
       <div
         className="toasts"
         role={toast?.tone === "error" ? "alert" : "status"}

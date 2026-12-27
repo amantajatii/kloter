@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useLandingMotion } from "./motion";
+import { glideTo, useLandingMotion } from "./motion";
 import { Review } from "./Review";
 import { ArrowIcon, ExternalIcon } from "./shared";
 
@@ -69,74 +69,86 @@ export function Landing({ section }: { section?: string }) {
   const page = useRef<HTMLDivElement>(null);
   useLandingMotion(page);
   useEffect(() => {
-    if (!section) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document
-      .getElementById(section)
-      ?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+    const target = section && document.getElementById(section);
+    if (target) glideTo(target);
   }, [section]);
   return (
     <div className="landing" ref={page}>
       <section className="hero">
-        <h1>
-          <span className="line">
-            <span className="mask">
-              <span className="word">Umrah</span>
-            </span>{" "}
-            <img
-              src="/photos/kaaba.webp"
-              width="1000"
-              height="750"
-              alt="Pilgrims in white walking around the Kaaba"
-            />{" "}
-            <span className="mask">
-              <span className="word">money</span>
-            </span>
-          </span>{" "}
-          <span className="line">
-            <span className="mask">
-              <span className="word">in plain sight</span>
-            </span>
-          </span>
-        </h1>
-        <p>
-          Kloter keeps each group's money in its own vault. Pilgrims see every
-          payment before it is made, and can stop it together.
-        </p>
-        <div className="hero-actions">
+        <div className="hero-photo">
+          <img
+            srcSet="/photos/kaaba-small.webp 1400w, /photos/kaaba.webp 3200w"
+            sizes="100vw"
+            src="/photos/kaaba.webp"
+            width="3200"
+            height="2400"
+            fetchPriority="high"
+            alt="Pilgrims around the Kaaba in the Grand Mosque of Makkah"
+          />
+        </div>
+        <div className="opening">
+          <p className="opening-line">One day you will stand here.</p>
+          <p className="opening-note">
+            Until then, know exactly where your umrah money is.
+          </p>
           <a className="button" href="#/app">
-            Try it now
+            Try Kloter
           </a>
-          <a className="arrow-link" href="#/how">
-            See how it works
-            <ArrowIcon direction="down" />
-          </a>
+        </div>
+        <div className="hero-copy">
+          <h1>
+            <span className="line">
+              <span className="left">Umrah</span>{" "}
+              <img
+                srcSet="/photos/kaaba-small.webp 1400w, /photos/kaaba.webp 3200w"
+                sizes="100vw"
+                src="/photos/kaaba.webp"
+                width="1600"
+                height="1200"
+                alt=""
+              />{" "}
+              <span className="right">money</span>
+            </span>{" "}
+            <span className="line">in plain sight</span>
+          </h1>
+          <p>
+            Kloter keeps each group's money in its own vault. Pilgrims see every
+            payment before it is made, and can stop it together.
+          </p>
+          <div className="hero-actions">
+            <a className="button" href="#/app">
+              Try it now
+            </a>
+            <a className="arrow-link" href="#/how">
+              See how it works
+              <ArrowIcon direction="down" />
+            </a>
+          </div>
         </div>
       </section>
 
-      <section className="figures" aria-label="The problem">
-        <h2>People pay for umrah months ahead. Some never leave.</h2>
+      <section className="figures" aria-label="How many people lose out">
         <div className="figure">
+          <h2>People pay for umrah months ahead. Some never leave.</h2>
           <p className="number">
             <span data-count="3550">3,550</span>
           </p>
           <p>people in Indonesia paid and did not depart</p>
         </div>
-        <div className="figure">
+        <div className="figure second">
           <p className="number">
-            Rp
-            <span data-count="116.7">116.7</span> billion
+            Rp<span data-count="116.7">116.7</span> billion
           </p>
           <p>was lost</p>
+          <p className="source">
+            Cases handled by the national police task force for hajj and umrah,{" "}
+            <a href={SOURCES.police} target="_blank" rel="noreferrer">
+              reported in July 2026
+              <ExternalIcon />
+            </a>
+            . The report does not separate hajj from umrah.
+          </p>
         </div>
-        <p className="source">
-          Cases handled by the national police task force for hajj and umrah,{" "}
-          <a href={SOURCES.police} target="_blank" rel="noreferrer">
-            reported in July 2026
-            <ExternalIcon />
-          </a>
-          . The report does not separate hajj from umrah.
-        </p>
       </section>
 
       <section className="try">
@@ -155,8 +167,10 @@ export function Landing({ section }: { section?: string }) {
         <ol>
           {STEPS.map((step) => (
             <li key={step.title}>
-              <h3>{step.title}</h3>
-              <p>{step.text}</p>
+              <div>
+                <h3>{step.title}</h3>
+                <p>{step.text}</p>
+              </div>
             </li>
           ))}
         </ol>
@@ -164,16 +178,18 @@ export function Landing({ section }: { section?: string }) {
 
       <section className="costs">
         <h2>Money goes where the group agreed</h2>
-        <ul>
+        <ul className="track">
           {COSTS.map((cost) => (
             <li key={cost.photo}>
-              <img
-                src={`/photos/${cost.photo}.webp`}
-                alt=""
-                loading="lazy"
-                width="800"
-                height="1067"
-              />
+              <div className="frame">
+                <img
+                  src={`/photos/${cost.photo}.webp`}
+                  alt=""
+                  loading="lazy"
+                  width="800"
+                  height="1067"
+                />
+              </div>
               <h3>{cost.title}</h3>
               <p>{cost.text}</p>
             </li>
@@ -214,6 +230,8 @@ export function Landing({ section }: { section?: string }) {
 
       <section className="closing">
         <img
+          srcSet="/photos/medina-small.webp 1400w, /photos/medina.webp 3000w"
+          sizes="100vw"
           src="/photos/medina.webp"
           alt="Evening at the Prophet's Mosque in Medina"
           loading="lazy"

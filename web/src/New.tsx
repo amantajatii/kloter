@@ -139,6 +139,19 @@ export function New({ account, busy, run, signIn }: Session) {
     (_, i) => !costs.some((r) => r.category === i),
   );
 
+  const parts = [
+    ...config.budget.map((b, i) => ({
+      key: String(costs[i].key),
+      label: categories[b.category],
+      value: b.cap_per_seat,
+    })),
+    { key: "fee", label: "Your fee", value: config.operator_fee },
+  ].filter((part) => part.value > 0n);
+  const date = (local: string) =>
+    local
+      ? new Date(local).toLocaleDateString("en-GB", { dateStyle: "medium" })
+      : "Not set";
+
   return (
     <>
       <a className="back" href="#/app">
@@ -146,11 +159,11 @@ export function New({ account, busy, run, signIn }: Session) {
       </a>
       <h1>Start a group</h1>
       <p className="outlook">
-        This form is filled with a working example, so you can create it as it
-        is. Nothing can be changed once the group exists.
+        Everything is filled in with a working example. Change what you like, or
+        create it as it is.
       </p>
       <form
-        className="sheet"
+        className="builder"
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
@@ -165,48 +178,103 @@ export function New({ account, busy, run, signIn }: Session) {
             );
         }}
       >
-        <fieldset disabled={busy}>
-          <legend>The group</legend>
-          <Field label="Name" error={errors.name}>
-            {input("name")}
-          </Field>
-          <div className="pair">
-            <Field
-              label="Fewest pilgrims"
-              help="The trip can be confirmed from this number."
-              error={errors.seats}
-            >
-              {input("min", { type: "number", min: 1, max: 500 })}
+        <div className="panels">
+          <fieldset className="panel" disabled={busy}>
+            <legend>Who is going</legend>
+            <Field label="Group name" error={errors.name}>
+              {input("name")}
             </Field>
-            <Field label="Most pilgrims">
-              {input("max", { type: "number", min: 1, max: 500 })}
-            </Field>
-          </div>
-        </fieldset>
+            <div className="pair">
+              <Field label="At least" error={errors.seats}>
+                {input("min", { type: "number", min: 1, max: 500 })}
+              </Field>
+              <Field label="At most" help="Pilgrims in this group">
+                {input("max", { type: "number", min: 1, max: 500 })}
+              </Field>
+            </div>
+          </fieldset>
 
-        <fieldset disabled={busy}>
-          <legend>Price and spending limits for one pilgrim</legend>
-          <div className="pair">
+          <fieldset className="panel" disabled={busy}>
+            <legend>When</legend>
+            <div className="pair">
+              <Field label="Join until" error={errors.join}>
+                {input("join", { type: "datetime-local" })}
+              </Field>
+              <Field
+                label="Departure confirmed by"
+                help="After this, unspent money goes back"
+                error={errors.settle}
+              >
+                {input("settle", { type: "datetime-local" })}
+              </Field>
+            </div>
             <Field
-              label={`Price ${symbol && `in ${symbol}`}`}
-              error={errors.price}
+              label="Time to object to each payment"
+              help="Two minutes is for trying it out. Use days for a real trip."
+              error={errors.objection}
             >
-              {input("price", { inputMode: "decimal" })}
-            </Field>
-            <Field
-              label="Your fee"
-              help="Paid to you last, after the group departs."
-              error={errors.fee}
-            >
-              {input("fee", { inputMode: "decimal" })}
-            </Field>
-          </div>
-          {costs.map((r) => (
-            <div className="cost" key={r.key}>
-              <Field label="Cost">
-                {(props) => (
-                  <select
+              {(props) => (
+                <div className="joined">
+                  <input
                     {...props}
+                    type="number"
+                    min={1}
+                    value={f.period}
+                    onChange={(e) => set({ ...f, period: e.target.value })}
+                  />
+                  <select
+                    aria-label="Unit of time"
+                    value={f.unit}
+                    onChange={(e) => set({ ...f, unit: e.target.value })}
+                  >
+                    {UNITS.map(([name, size]) => (
+                      <option key={name} value={size}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </Field>
+            <details open={!!errors.token || undefined}>
+              <summary>Use a different token</summary>
+              <Field
+                label="Token contract address"
+                help="The example uses test XLM, which every practice account has."
+                error={errors.token ?? (asset.error || undefined)}
+              >
+                {input("token", { spellCheck: false, autoComplete: "off" })}
+              </Field>
+            </details>
+          </fieldset>
+
+          <fieldset className="panel" disabled={busy}>
+            <legend>What one pilgrim pays for</legend>
+            <div className="pair">
+              <Field
+                label={symbol ? `Price in ${symbol}` : "Price"}
+                error={errors.price}
+              >
+                {input("price", { inputMode: "decimal" })}
+              </Field>
+              <Field
+                label="Your fee"
+                help="Paid last, after departure"
+                error={errors.fee}
+              >
+                {input("fee", { inputMode: "decimal" })}
+              </Field>
+            </div>
+            <div className="costlist" role="group" aria-label="Spending limits">
+              <div className="costhead" aria-hidden="true">
+                <span>Cost</span>
+                <span>Limit</span>
+                <span>Paid to this Stellar address</span>
+              </div>
+              {costs.map((r) => (
+                <div className="cost" key={r.key}>
+                  <select
+                    aria-label="Cost"
                     value={r.category}
                     onChange={(e) =>
                       update(r.key, { category: Number(e.target.value) })
@@ -218,51 +286,49 @@ export function New({ account, busy, run, signIn }: Session) {
                       </option>
                     ))}
                   </select>
-                )}
-              </Field>
-              <Field label="At most">
-                {(props) => (
                   <input
-                    {...props}
+                    aria-label={`Limit for ${categories[r.category]}`}
                     inputMode="decimal"
                     value={r.cap}
                     onChange={(e) => update(r.key, { cap: e.target.value })}
                   />
-                )}
-              </Field>
-              <Field label="Vendor's Stellar address">
-                {(props) => (
                   <input
-                    {...props}
+                    aria-label={`Vendor address for ${categories[r.category]}`}
+                    className="address"
                     spellCheck={false}
                     autoComplete="off"
+                    placeholder="G…"
                     value={r.vendor}
                     onChange={(e) => update(r.key, { vendor: e.target.value })}
                   />
-                )}
-              </Field>
-              {costs.length > 1 && (
-                <button
-                  type="button"
-                  className="quiet"
-                  aria-label={`Remove ${categories[r.category]}`}
-                  onClick={() => change(costs.filter((x) => x !== r))}
-                >
-                  Remove
-                </button>
-              )}
+                  <button
+                    type="button"
+                    className="remove"
+                    disabled={costs.length === 1}
+                    aria-label={`Remove ${categories[r.category]}`}
+                    onClick={() => change(costs.filter((x) => x !== r))}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path
+                        d="m4 4 8 8m0-8-8 8"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              ))}
             </div>
-          ))}
-          {errors.budget && (
-            <p className="help bad" role="alert">
-              {errors.budget}
-            </p>
-          )}
-          <div className="sumline">
+            {errors.budget && (
+              <p className="help bad" role="alert">
+                {errors.budget}
+              </p>
+            )}
             {unused >= 0 && (
               <button
                 type="button"
-                className="quiet"
+                className="add"
                 onClick={() =>
                   change([
                     ...costs,
@@ -278,83 +344,71 @@ export function New({ account, busy, run, signIn }: Session) {
                   ])
                 }
               >
-                Add a cost
+                Add another cost
               </button>
             )}
-            <p
-              aria-live="polite"
-              className={amountsValid && left === 0n ? "sum ok" : "sum bad"}
-            >
-              {!amountsValid
-                ? "Fill in every amount."
-                : left === 0n
-                  ? "Costs and fee add up to the price."
-                  : left > 0n
-                    ? `${money(left, d)} ${symbol} of the price is not assigned yet.`
-                    : `${money(-left, d)} ${symbol} more than the price.`}
-            </p>
-          </div>
-        </fieldset>
+          </fieldset>
+        </div>
 
-        <fieldset disabled={busy}>
-          <legend>Dates</legend>
-          <div className="pair">
-            <Field label="Pilgrims can join until" error={errors.join}>
-              {input("join", { type: "datetime-local" })}
-            </Field>
-            <Field
-              label="Departure confirmed by"
-              help="After this, money left in the vault goes back to pilgrims."
-              error={errors.settle}
-            >
-              {input("settle", { type: "datetime-local" })}
-            </Field>
-          </div>
-          <div className="pair">
-            <Field
-              label="Time to object to a payment"
-              help="Use days for a real trip. Two minutes is for trying it out."
-              error={errors.objection}
-            >
-              {input("period", { type: "number", min: 1 })}
-            </Field>
-            <Field label="Unit">
-              {(props) => (
-                <select
-                  {...props}
-                  value={f.unit}
-                  onChange={(e) => set({ ...f, unit: e.target.value })}
-                >
-                  {UNITS.map(([name, size]) => (
-                    <option key={name} value={size}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-          </div>
-        </fieldset>
-
-        <details open={!!errors.token || undefined}>
-          <summary>Use a different token</summary>
-          <Field
-            label="Token contract address"
-            help="The example uses test XLM, which every practice account has."
-            error={errors.token ?? (asset.error || undefined)}
-          >
-            {input("token", { spellCheck: false, autoComplete: "off" })}
-          </Field>
-        </details>
-
-        {checked && Object.keys(found).length > 0 && (
-          <p className="help bad" role="alert">
-            Some details need fixing. They are marked above.
+        <aside className="slip" aria-label="Summary">
+          <h2>
+            <bdi>{f.name.trim() || "Unnamed group"}</bdi>
+          </h2>
+          <p className="slip-price">
+            {config.price > 0n ? money(config.price, d) : "0"}{" "}
+            <bdi>{symbol}</bdi>
           </p>
-        )}
-        <button className="primary" disabled={busy || !asset.value}>
-          {account ? "Create the group" : "Sign in to create"}
-        </button>
+          <p>for each pilgrim</p>
+          <div className="slip-bar" aria-hidden="true">
+            {parts.map((part, i) => (
+              <span
+                key={part.key}
+                className={"p" + (i % 4)}
+                style={{
+                  flexGrow: Number(
+                    (part.value * 1000n) /
+                      (config.price > 0n ? config.price : 1n),
+                  ),
+                }}
+              />
+            ))}
+          </div>
+          <ul>
+            {parts.map((part, i) => (
+              <li key={part.key}>
+                <span>
+                  <i className={"p" + (i % 4)} aria-hidden="true" />
+                  {part.label}
+                </span>
+                {money(part.value, d)}
+              </li>
+            ))}
+          </ul>
+          <p
+            aria-live="polite"
+            className={amountsValid && left === 0n ? "sum ok" : "sum bad"}
+          >
+            {!amountsValid
+              ? "Fill in every amount."
+              : left === 0n
+                ? "Adds up to the price."
+                : left > 0n
+                  ? `${money(left, d)} ${symbol} not assigned yet.`
+                  : `${money(-left, d)} ${symbol} over the price.`}
+          </p>
+          <p className="slip-dates">
+            Join until {date(f.join)}. Depart by {date(f.settle)}.
+          </p>
+          {checked && Object.keys(found).length > 0 && (
+            <p className="help bad" role="alert">
+              Some details need fixing. They are marked in the form.
+            </p>
+          )}
+          <button className="primary" disabled={busy || !asset.value}>
+            {account ? "Create the group" : "Sign in to create"}
+          </button>
+          <p className="help">Nothing can be changed after this.</p>
+        </aside>
       </form>
     </>
   );

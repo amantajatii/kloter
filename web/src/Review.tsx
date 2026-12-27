@@ -30,6 +30,11 @@ export function Review() {
     <div className={"review " + outcome} ref={card}>
       <p className="review-title">Hotel deposit</p>
       <p className="review-amount">2,000 XLM</p>
+      <div className="coins" aria-hidden="true">
+        {PILGRIMS.map((name) => (
+          <span key={name} />
+        ))}
+      </div>
       <ul>
         {PILGRIMS.map((name) => {
           const on = objected.includes(name);
@@ -48,7 +53,13 @@ export function Review() {
                 }
               >
                 {name}
-                <span>{on ? "Objects" : "Agrees"}</span>
+                <span>
+                  {outcome === "stopped"
+                    ? "400 XLM back"
+                    : on
+                      ? "Objects"
+                      : "Agrees"}
+                </span>
               </button>
             </li>
           );
