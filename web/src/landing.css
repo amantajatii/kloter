@@ -1,3 +1,6 @@
+body:has(.landing) {
+  background: var(--sand);
+}
 main.wide {
   width: 100%;
   padding: 0;
@@ -27,6 +30,7 @@ main.wide {
 /* Opening */
 .landing .hero {
   position: relative;
+  background: linear-gradient(#fff, var(--sand));
   padding: 0;
 }
 .hero-photo {
@@ -504,8 +508,8 @@ header.over.tucked:not(:focus-within) {
 .landing .closing {
   position: relative;
   display: grid;
-  place-items: end start;
-  min-height: min(760px, 92svh);
+  place-items: start;
+  min-height: min(860px, 94svh);
   margin: 0 20px 40px;
   padding: clamp(24px, 5vw, 64px);
   border-radius: 48px;
@@ -520,16 +524,25 @@ header.over.tucked:not(:focus-within) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: 50% 78%;
 }
 .closing::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(transparent 15%, rgb(22 20 34 / 0.82));
+  background: linear-gradient(
+    100deg,
+    rgb(8 38 74 / 0.72),
+    rgb(8 38 74 / 0.3) 45%,
+    transparent 68%
+  );
+}
+.closing h2 {
+  max-width: 12ch;
 }
 .closing p {
-  max-width: 48ch;
+  max-width: 38ch;
   margin: 16px 0 24px;
 }
 
@@ -598,5 +611,13 @@ header.over.tucked:not(:focus-within) {
   }
   .landing .figure.second .number {
     font-size: 17.5vw;
+  }
+}
+@media (max-width: 860px) {
+  .closing img {
+    object-position: 58% 100%;
+  }
+  .closing::after {
+    background: linear-gradient(rgb(8 38 74 / 0.72), transparent 75%);
   }
 }

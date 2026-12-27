@@ -230,10 +230,10 @@ export function Landing({ section }: { section?: string }) {
 
       <section className="closing">
         <img
-          srcSet="/photos/medina-small.webp 1400w, /photos/medina.webp 3000w"
+          srcSet="/photos/medina-small.webp 1600w, /photos/medina.webp 3600w"
           sizes="100vw"
           src="/photos/medina.webp"
-          alt="Evening at the Prophet's Mosque in Medina"
+          alt="The green dome and minarets of the Prophet's Mosque in Medina"
           loading="lazy"
           width="1600"
           height="1067"
