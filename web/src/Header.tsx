@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { LOGO } from "./logo";
 import { Address, Confirm, short } from "./shared";
 import { useTheme } from "./theme";
 
@@ -158,10 +159,7 @@ export function Header({
       <nav aria-label="Main">
         <a href="#/" className="brand">
           <svg viewBox="0 0 32 32" aria-hidden="true">
-            <path
-              fill="currentColor"
-              d="M1 30V14Q1 6 16 1Q31 6 31 14V30H24V15Q24 10 16 8Q8 10 8 15V30ZM12 30V16L16 12L20 16V30Z"
-            />
+            <path fill="currentColor" d={LOGO} />
           </svg>
           Kloter
         </a>

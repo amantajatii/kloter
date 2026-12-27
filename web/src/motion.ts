@@ -4,6 +4,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import Lenis from "lenis";
+import { curtainRaised } from "./curtain";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
 
@@ -39,8 +40,8 @@ export function toTop() {
 
 /** Rules draw themselves, then the words rise, then the window. */
 function hero() {
-  gsap
-    .timeline({ defaults: { ease: "expo.out" } })
+  const entrance = gsap
+    .timeline({ paused: true, defaults: { ease: "expo.out" } })
     .from(".hatch", {
       clipPath: "inset(-8px 101% -8px -8px)",
       duration: 1.2,
@@ -66,6 +67,7 @@ function hero() {
         .map((node) => count(node)),
       0.8,
     );
+  void curtainRaised().then(() => entrance.play());
   gsap.to(".window", {
     yPercent: -9,
     ease: "none",
