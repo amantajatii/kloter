@@ -7,13 +7,14 @@ import {
   duration,
   majority,
   money,
-  now,
+  canJoin as joinable,
   parse,
   remaining,
 } from "./domain";
-import { Confirm, type Session } from "./shared";
+import { TokenWarning, Confirm, type Session } from "./shared";
 
 type Props = Session & {
+  time: bigint;
   v: Vault;
   /** The amount being typed; kept here so signing in does not reset it. */
   typed: string | null;
@@ -39,22 +40,24 @@ function Deposit({ v, account, busy, run, signIn, typed, type }: Props) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (!valid) return;
+        if (busy || !valid) return;
         if (!account) return signIn();
-        type(null);
-        run(
+        void run(
           `${money(n, d)} ${symbol} is in the vault.`,
           id,
           "deposit",
           addr(account),
           amount(n),
-        );
+        ).then((success) => {
+          if (success) type(null);
+        });
       }}
     >
       <label>
         How much do you want to deposit?
         <span className="money-input">
           <input
+            disabled={busy}
             inputMode="decimal"
             value={input}
             aria-invalid={!valid}
@@ -64,6 +67,7 @@ function Deposit({ v, account, busy, run, signIn, typed, type }: Props) {
           <bdi>{symbol}</bdi>
         </span>
       </label>
+      <TokenWarning id={c.token} />
       <div className="parts" role="group" aria-label="Quick amounts">
         {PARTS.map(([name, divisor]) => {
           const value = due / divisor;
@@ -71,6 +75,7 @@ function Deposit({ v, account, busy, run, signIn, typed, type }: Props) {
             <button
               key={name}
               type="button"
+              disabled={busy || value === 0n}
               aria-pressed={n === value}
               onClick={() => type(plain(value))}
             >
@@ -194,7 +199,7 @@ function Propose({ v, busy, run }: Props) {
 function PilgrimPart(props: Props) {
   const { v, account, busy, run } = props;
   const { c, s, d, symbol, id, person: p } = v;
-  const a = actions(c, s, account, p, now());
+  const a = actions(c, s, account, p, props.time);
   if (!p) return null;
   const paid = money(p.deposited, d);
   const price = money(c.price, d);
@@ -206,6 +211,12 @@ function PilgrimPart(props: Props) {
       ? "You confirmed that you departed."
       : "Your seat is confirmed. Check each payment below and object if something looks wrong.";
   else if (p.seated && s.status === 2) text = "Your trip is complete.";
+  else if (
+    a.withdraw &&
+    ((s.status === 3 && s.seats === 0) ||
+      (s.status === 0 && props.time >= c.join_deadline))
+  )
+    text = "Joining closed without a confirmed trip. Take back your deposit.";
   else if (p.deposited === c.price)
     text = "You have paid in full. Wait for the operator to confirm the trip.";
   else if (p.deposited > 0n)
@@ -281,12 +292,12 @@ function PilgrimPart(props: Props) {
 function OperatorPart(props: Props) {
   const { v, account, busy, run } = props;
   const { c, s, id } = v;
-  const a = actions(c, s, account, v.person, now());
+  const a = actions(c, s, account, v.person, props.time);
   const missing = c.min_seats - s.fully_paid;
   return (
     <div className="split">
       <h3>You run this group</h3>
-      {s.status === 0 && missing > 0 && (
+      {s.status === 0 && !a.trigger && missing > 0 && (
         <p>
           {missing} more {missing === 1 ? "pilgrim" : "pilgrims"} must pay in
           full before you can confirm the trip.
@@ -309,14 +320,13 @@ function OperatorPart(props: Props) {
   );
 }
 
-export function NextStep(input: Session & { v: Vault }) {
+export function NextStep(input: Session & { v: Vault; time: bigint }) {
   const [typed, type] = useState<string | null>(null);
   const props = { ...input, typed, type };
   const { v, account, busy, run, signIn } = props;
   const { c, s, d, symbol } = v;
-  const t = now();
-  const canJoin =
-    s.status === 0 && t < c.join_deadline && s.fully_paid < c.max_seats;
+  const t = input.time;
+  const canJoin = joinable(c, s, t);
   const canRefund =
     (s.status === 0 && t >= c.join_deadline) ||
     (s.status === 1 && t >= c.settle_deadline);

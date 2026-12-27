@@ -82,7 +82,7 @@ export function duration(seconds: bigint) {
 export const when = (seconds: bigint) =>
   new Date(Number(seconds) * 1000).toLocaleString("en-GB", {
     dateStyle: "medium",
-    timeStyle: "short",
+    timeStyle: "long",
   });
 export const remaining = (l: Line) => l.cap_total - l.paid - l.pending;
 export const sum = (b: Budget[]) => b.reduce((a, l) => a + l.cap_per_seat, 0n);
@@ -109,19 +109,24 @@ export function breakdown(s: Summary) {
     released: s.paid_out - paid,
   };
 }
-/** One plain sentence on where the group stands and what happens next. */
-export function outlook(c: Config, s: Summary, t: bigint) {
-  if (s.status === 2)
-    return "Most pilgrims confirmed they departed. The operator has been paid.";
-  if (s.status === 3)
-    return "Spending has stopped. Pilgrims can take back what is left.";
-  if (s.status === 0)
-    return t < c.join_deadline
-      ? `Pilgrims can join until ${when(c.join_deadline)}. If the operator has not confirmed the trip by then, everyone gets their money back.`
-      : "The joining deadline passed without a confirmed trip. Everyone can take their money back.";
-  return t < c.settle_deadline
-    ? `If most pilgrims have not confirmed departure by ${when(c.settle_deadline)}, the money left is shared back.`
-    : "The departure deadline has passed. Anyone can start refunds.";
+export function tokenLabel(raw: string) {
+  const label = raw.replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 12);
+  return (
+    "\u2068" +
+    (label && label.toUpperCase() !== "XLM" ? label : "Custom token") +
+    "\u2069"
+  );
+}
+export const canJoin = (c: Config, s: Summary, t: bigint) =>
+  s.status === 0 && t < c.join_deadline && s.fully_paid < c.max_seats;
+export const partial = (c: Config, s: Summary) =>
+  s.unseated - c.price * BigInt(s.fully_paid);
+export function paymentMessage(p: Payment, settle: bigint, t: bigint) {
+  if (t >= settle)
+    return "The deadline passed. This payment can no longer be made.";
+  return t < p.execute_after
+    ? "Pilgrims have " + duration(p.execute_after - t) + " left to object."
+    : "The objection period ended. It can be paid now.";
 }
 export const majority = (seats: number) => Math.floor(seats / 2) + 1;
 export function actions(
@@ -138,7 +143,7 @@ export function actions(
     active = s.status === 1 && t < c.settle_deadline;
   const pending = pay?.status === 0 && s.status === 1;
   return {
-    deposit: open && p && p.deposited < c.price && s.fully_paid < c.max_seats,
+    deposit: canJoin(c, s, t) && p && p.deposited < c.price,
     withdraw: p && !p.seated && p.deposited > 0n,
     confirm: operator && open && s.fully_paid >= c.min_seats,
     attest: active && p?.seated && !p.attested,

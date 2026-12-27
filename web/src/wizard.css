@@ -381,12 +381,18 @@ body:has(.wizard) .toasts {
   overflow: hidden;
 }
 .ticket-main {
+  overflow-wrap: anywhere;
   display: grid;
   align-content: end;
   padding: 32px;
   background: var(--accent);
   color: #08090b;
 }
+.ticket-main .help.bad,
+.ticket-main a {
+  color: inherit;
+}
+
 .ticket h3 {
   margin-bottom: clamp(40px, 9vh, 110px);
   font-size: 1.5rem;

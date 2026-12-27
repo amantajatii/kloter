@@ -1,9 +1,16 @@
+import { Buffer } from "buffer";
+import {
+  broadcast,
+  retryFailed,
+  FailedReceipt,
+} from "../../scripts/receipt.ts";
 import {
   Account,
   Address,
   Asset,
   BASE_FEE,
   Contract,
+  Keypair,
   Networks,
   StrKey,
   TransactionBuilder,
@@ -14,6 +21,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import deployment from "../../deployments/testnet.json";
+import { tokenLabel } from "./domain";
 import type { Config, Summary, Payment, Person } from "./domain";
 import { Notice } from "./errors";
 export const factory: string =
@@ -60,25 +68,28 @@ async function simulate(tx: ReturnType<typeof build>) {
 }
 /** Ledger of this visitor's newest transaction; older answers are stale. */
 let newestLedger = 0;
+export async function fresh<T extends { latestLedger: number }>(
+  fetch: () => Promise<T>,
+) {
+  for (let i = 0; i < CATCH_UP_TRIES; i++) {
+    const result = await fetch();
+    if (result.latestLedger >= newestLedger) return result;
+    if (i + 1 < CATCH_UP_TRIES) await wait(CATCH_UP_MS);
+  }
+  throw new Notice("The network is catching up. Try again shortly.");
+}
 
 async function read<T>(
   id: string,
   method: string,
   ...args: xdr.ScVal[]
 ): Promise<T> {
-  for (let i = 1; ; i += 1) {
-    const sim = await simulate(
-      build(new Account(contract.NULL_ACCOUNT, "0"), id, method, args),
-    );
-    // The public RPC runs several nodes, and some lag behind the others.
-    if (sim.latestLedger < newestLedger && i < CATCH_UP_TRIES) {
-      await wait(CATCH_UP_MS);
-      continue;
-    }
-    if ("error" in sim) throw Error(sim.error);
-    if (!sim.result) throw new Notice("No contract data returned.");
-    return scValToNative(sim.result.retval);
-  }
+  const sim = await fresh(() =>
+    simulate(build(new Account(contract.NULL_ACCOUNT, "0"), id, method, args)),
+  );
+  if ("error" in sim) throw Error(sim.error);
+  if (!sim.result) throw new Notice("No contract data returned.");
+  return scValToNative(sim.result.retval);
 }
 /** Wrapped test XLM. Every funded testnet account already holds it. */
 export const testXlm = Asset.native().contractId(network);
@@ -92,23 +103,47 @@ export async function token(id: string) {
   ]);
   if (typeof symbol !== "string" || !Number.isInteger(d) || d < 0 || d > 38)
     throw new Notice("Unsupported token details.");
-  return { symbol, d };
+  return { symbol: tokenLabel(symbol), d };
 }
-export async function departures() {
-  const ids: string[] = [];
-  for (let end = await read<number>(factory, "count"); end > 0; end -= 25) {
-    ids.push(
-      ...(
-        await read<string[]>(
-          factory,
-          "departures",
-          u32(Math.max(0, end - 25)),
-          u32(Math.min(end, 25)),
-        )
-      ).reverse(),
+const listed = new Set<string>();
+const registry: string[] = [];
+export async function departures(limit = Infinity) {
+  const count = await read<number>(factory, "count");
+  const end = Math.max(0, count - limit);
+  for (let high = count; high > end;) {
+    if (registry[high - 1]) {
+      high--;
+      continue;
+    }
+    let low = Math.max(end, high - 25);
+    if (high > registry.length) low = Math.max(low, registry.length);
+    const page = await read<string[]>(
+      factory,
+      "departures",
+      u32(low),
+      u32(high - low),
     );
+    if (page.length !== high - low)
+      throw new Notice("Group list is catching up. Try again.");
+    page.forEach((id, i) => {
+      registry[low + i] = id;
+      listed.add(id);
+    });
+    high = low;
   }
-  return ids;
+
+  return { ids: registry.slice(end, count).reverse(), total: count };
+}
+let loadingRegistry: Promise<unknown> | undefined;
+export async function isListed(id: string) {
+  if (!StrKey.isValidContract(id)) return false;
+  if (!listed.has(id)) {
+    loadingRegistry ??= departures().finally(() => {
+      loadingRegistry = undefined;
+    });
+    await loadingRegistry;
+  }
+  return listed.has(id);
 }
 export async function group(id: string) {
   if (!StrKey.isValidContract(id))
@@ -133,15 +168,14 @@ export async function group(id: string) {
 export const membership = (id: string, account: string) =>
   read<Person>(id, "pilgrim", addr(account));
 export async function vault(id: string, wallet: string) {
-  const [g, ids] = await Promise.all([group(id), departures()]);
-  const listed = ids.includes(id);
-  const person = wallet && listed ? await membership(id, wallet) : undefined;
+  if (!(await isListed(id))) return null;
+  const g = await group(id);
+  const person = wallet ? await membership(id, wallet) : undefined;
   const payments: Payment[] = [];
   const votes = new Set<number>();
   if (!Number.isSafeInteger(g.s.payment_count) || g.s.payment_count < 0)
     throw new Notice("This is not a Kloter vault.");
-  // Never paginate through an arbitrary count supplied by an unlisted contract.
-  const limit = listed ? g.s.payment_count : Math.min(20, g.s.payment_count);
+  const limit = g.s.payment_count;
   for (let i = 0; i < limit; i += 20) {
     const page = await read<Payment[]>(id, "payments", u32(i), u32(20));
     payments.push(...page);
@@ -163,15 +197,16 @@ export async function vault(id: string, wallet: string) {
           ),
         );
       if (keys.length)
-        for (const entry of (await server.getLedgerEntries(...keys)).entries)
+        for (const entry of (
+          await fresh(() => server.getLedgerEntries(...keys))
+        ).entries)
           if (entry.key.type === "contractData")
             votes.add(scValToNative(entry.key.contractData.key)[1]);
     }
   }
-  return { ...g, listed, person, payments, votes };
+  return { ...g, wallet, person, payments, votes };
 }
 const CREATE = "create_departure";
-const CREATE_ATTEMPTS = 4;
 
 /** Prepares, signs and submits one call, then waits for the final result. */
 async function attempt(
@@ -181,46 +216,62 @@ async function attempt(
   args: xdr.ScVal[],
   sign: (transactionXdr: string) => Promise<string>,
 ) {
-  const tx = build(await server.getAccount(address), id, method, args);
-  const sim = await server.simulateTransaction(tx);
+  const key = xdr.LedgerKey.account(
+    new xdr.LedgerKeyAccount({
+      accountId: Keypair.fromPublicKey(address).xdrPublicKey(),
+    }),
+  );
+  const account = (await fresh(() => server.getLedgerEntries(key))).entries[0]
+    ?.val;
+  if (account?.type !== "account")
+    throw new Notice("Fund this account on Testnet first.");
+  const tx = build(
+    new Account(address, account.value.seqNum.toString()),
+    id,
+    method,
+    args,
+  );
+  const sim = await fresh(() => server.simulateTransaction(tx));
   if ("error" in sim) throw Error(sim.error);
   const prepared = rpc.assembleTransaction(tx, sim).build();
   const signed = await sign(prepared.toXDR());
-  const sent = await server.sendTransaction(
-    TransactionBuilder.fromXDR(signed, network),
-  );
-  if (!["PENDING", "DUPLICATE"].includes(sent.status))
-    throw new Notice(
-      "The network did not accept this. Check your balance and try again.",
-    );
-  const result = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (result.status === "NOT_FOUND")
-    throw new Notice("Still waiting for the network. Refresh in a minute.");
-  return { hash: sent.hash, result };
+  const signedTx = TransactionBuilder.fromXDR(signed, network);
+  if (
+    !("timeBounds" in signedTx) ||
+    !Buffer.from(signedTx.hash()).equals(Buffer.from(prepared.hash()))
+  )
+    throw new Notice("Wallet returned a different transaction.");
+  try {
+    const receipt = await broadcast(server, signedTx);
+    newestLedger = Math.max(newestLedger, receipt.ledger);
+    return receipt;
+  } catch (error) {
+    if (error instanceof FailedReceipt)
+      newestLedger = Math.max(newestLedger, error.ledger);
+    throw error;
+  }
 }
 
-/**
- * The factory numbers its vaults, so two groups created in the same ledger
- * prepare for the same number and the later one fails without any effect.
- * Preparing it again picks up the next number.
- */
-export async function submit(...call: Parameters<typeof attempt>) {
-  const [, , method] = call;
-  const attempts = method === CREATE ? CREATE_ATTEMPTS : 1;
-  for (let i = 0; i < attempts; i += 1) {
-    const { hash, result } = await attempt(...call);
-    if (result.status !== "SUCCESS") continue;
-    newestLedger = Math.max(newestLedger, result.ledger);
-    const created =
-      method === CREATE && result.returnValue
-        ? String(scValToNative(result.returnValue))
-        : "";
-    return { hash, created };
-  }
-  throw new Notice("This did not go through. Refresh and try again.");
+export async function submit(
+  ...call: [...Parameters<typeof attempt>, onRetry?: () => void]
+) {
+  const [address, id, method, args, sign, onRetry] = call;
+  if (method === CREATE ? id !== factory : !listed.has(id))
+    throw new Notice("This address is not listed by Kloter.");
+  const result = await retryFailed(
+    () => attempt(address, id, method, args, sign),
+    onRetry,
+  );
+  const hash = result.txHash;
+
+  const created =
+    method === CREATE && result.returnValue
+      ? String(scValToNative(result.returnValue))
+      : "";
+  return { hash, created };
 }
 export type Group = Awaited<ReturnType<typeof group>>;
-export type Vault = Awaited<ReturnType<typeof vault>>;
+export type Vault = NonNullable<Awaited<ReturnType<typeof vault>>>;
 export const amount = (n: bigint) => nativeToScVal(n, { type: "i128" });
 function record(fields: Record<string, xdr.ScVal>) {
   return nativeToScVal(

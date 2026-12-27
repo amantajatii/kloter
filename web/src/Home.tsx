@@ -1,23 +1,31 @@
 import { useRef, useState } from "react";
-import { departures, group, membership, samples, type Group } from "./chain";
-import { duration, money, now } from "./domain";
+import {
+  departures,
+  group,
+  membership,
+  isListed,
+  samples,
+  type Group,
+} from "./chain";
+import { duration, money, canJoin } from "./domain";
 import { Badge, TestMode } from "./parts";
 import { useBarMotion } from "./motion";
-import { ReadError, Skeleton, useRead, type Session } from "./shared";
+import { ReadError, Skeleton, useClock, useRead, type Session } from "./shared";
 
 const PAGE_SIZE = 12;
 
-function nextDate({ c, s }: Group) {
-  const t = now();
+function nextDate({ c, s }: Group, t: bigint) {
   const left = (end: bigint) =>
     duration(end - t)
       .split(" ")
       .slice(0, 2)
       .join(" ");
   if (s.status === 0)
-    return t < c.join_deadline
-      ? `${left(c.join_deadline)} left to join`
-      : "Joining has closed";
+    return t < c.join_deadline && s.fully_paid >= c.max_seats
+      ? "All seats are taken"
+      : t < c.join_deadline
+        ? `${left(c.join_deadline)} left to join`
+        : "Joining has closed";
   if (s.status === 1)
     return t < c.settle_deadline
       ? `${left(c.settle_deadline)} to confirm departure`
@@ -25,7 +33,7 @@ function nextDate({ c, s }: Group) {
   return s.pool + s.unseated > 0n ? "Money left to take back" : "Settled";
 }
 
-function Row({ g }: { g: Group }) {
+function Row({ g, t }: { g: Group; t: bigint }) {
   const { c, s, d, symbol, id } = g;
   const taken = s.seats || s.fully_paid;
   return (
@@ -33,7 +41,7 @@ function Row({ g }: { g: Group }) {
       <a className="row" href={"#/vault/" + id}>
         <span className="row-top">
           <Badge status={s.status} />
-          <span>{nextDate(g)}</span>
+          <span>{nextDate(g, t)}</span>
         </span>
         <strong className="row-name">
           <bdi>{c.name}</bdi>
@@ -63,14 +71,22 @@ function Row({ g }: { g: Group }) {
   );
 }
 
-function Section({ title, groups }: { title: string; groups: Group[] }) {
+function Section({
+  title,
+  groups,
+  t,
+}: {
+  title: string;
+  groups: Group[];
+  t: bigint;
+}) {
   if (!groups.length) return null;
   return (
     <section>
       <h2>{title}</h2>
       <ul className="rows">
         {groups.map((g) => (
-          <Row key={g.id} g={g} />
+          <Row t={t} key={g.id} g={g} />
         ))}
       </ul>
     </section>
@@ -78,24 +94,35 @@ function Section({ title, groups }: { title: string; groups: Group[] }) {
 }
 
 async function loadGroups(limit: number, account: string) {
-  const ids = await departures();
-  const featured = (samples.groups ?? []).filter((id) => ids.includes(id));
-  const listed = [...new Set([...featured, ...ids.slice(0, limit)])];
-  const results = await Promise.allSettled(listed.map(group));
-  const groups = results.flatMap((r) =>
-    r.status === "fulfilled" ? [r.value] : [],
-  );
-  if (ids.length && !groups.length)
-    throw (results[0] as PromiseRejectedResult).reason;
+  const { ids, total } = await departures(limit);
+  const featured = samples.groups ?? [];
   const mine = new Set<string>();
-  if (account)
-    await Promise.all(
-      groups.map(async ({ id, c }) => {
-        const person = await membership(id, account);
-        if (c.operator === account || person.deposited > 0n) mine.add(id);
-      }),
-    );
-  return { groups, mine, total: ids.length };
+  let incomplete = false;
+  const results = await Promise.allSettled(
+    [...new Set([...featured, ...ids])].map(async (id) => {
+      if (!(await isListed(id))) return;
+      const g = await group(id);
+      if (account) {
+        if (g.c.operator === account) mine.add(id);
+        else
+          try {
+            if ((await membership(id, account)).deposited > 0n) mine.add(id);
+          } catch {
+            incomplete = true;
+          }
+      }
+      return g;
+    }),
+  );
+  const groups = results.flatMap((r) =>
+    r.status === "fulfilled" && r.value ? [r.value] : [],
+  );
+  return {
+    groups,
+    mine,
+    total,
+    incomplete: incomplete || results.some((r) => r.status === "rejected"),
+  };
 }
 
 export function Home({ account, revision }: Session) {
@@ -107,7 +134,7 @@ export function Home({ account, revision }: Session) {
   const data = value ?? last;
   const page = useRef<HTMLDivElement>(null);
   useBarMotion(page, !!data);
-  const t = now();
+  const t = useClock();
   const yours = data?.groups.filter((g) => data.mine.has(g.id)) ?? [];
   const featured =
     data?.groups.filter(
@@ -116,9 +143,7 @@ export function Home({ account, revision }: Session) {
   const groups =
     data?.groups.filter((g) => !data.mine.has(g.id) && !featured.includes(g)) ??
     [];
-  const joinable = groups.filter(
-    ({ c, s }) => s.status === 0 && t < c.join_deadline,
-  );
+  const joinable = groups.filter(({ c, s }) => canJoin(c, s, t));
   const open = joinable.filter(({ s }) => s.unseated > 0n);
   const empty = joinable.filter(({ s }) => s.unseated === 0n);
   const active = groups.filter(
@@ -144,17 +169,23 @@ export function Home({ account, revision }: Session) {
       </div>
       {error && <ReadError message={error} retry={retry} />}
       {!data && !error && <Skeleton rows={4} />}
-      {data && !data.groups.length && (
+      {data?.incomplete && !error && (
+        <ReadError
+          message="Some groups or seat details could not be loaded."
+          retry={retry}
+        />
+      )}
+      {data && !data.total && (
         <p className="empty">
           No groups yet. Start one to see how deposits, payments and refunds
           work.
         </p>
       )}
-      <Section title="Your groups" groups={yours} />
-      <Section title="Try these first" groups={featured} />
-      <Section title="Open to join" groups={open} />
-      <Section title="Under way" groups={active} />
-      <Section title="Finished or closed" groups={past} />
+      <Section t={t} title="Your groups" groups={yours} />
+      <Section t={t} title="Try these first" groups={featured} />
+      <Section t={t} title="Open to join" groups={open} />
+      <Section t={t} title="Under way" groups={active} />
+      <Section t={t} title="Full, finished or closed" groups={past} />
       {empty.length > 0 && (
         <details className="empties">
           <summary>
@@ -164,7 +195,7 @@ export function Home({ account, revision }: Session) {
           </summary>
           <ul className="rows">
             {empty.map((g) => (
-              <Row key={g.id} g={g} />
+              <Row t={t} key={g.id} g={g} />
             ))}
           </ul>
         </details>

@@ -1,13 +1,18 @@
 import { addr, u32, type Vault } from "./chain";
-import { actions, categories, duration, majority, money, now } from "./domain";
+import { actions, categories, paymentMessage, majority, money } from "./domain";
 import { Address, Confirm, type Session } from "./shared";
 
 const STATES = ["Waiting", "Paid", "Cancelled"];
 const hex = (bytes: Uint8Array) =>
   Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 
-export function Payments({ v, account, busy, run }: Session & { v: Vault }) {
-  const t = now();
+export function Payments({
+  v,
+  account,
+  busy,
+  run,
+  time: t,
+}: Session & { v: Vault; time: bigint }) {
   const needed = majority(v.s.seats);
   const ordered = [...v.payments].sort(
     (a, b) => a.status - b.status || b.id - a.id,
@@ -19,7 +24,7 @@ export function Payments({ v, account, busy, run }: Session & { v: Vault }) {
         {ordered.map((p) => {
           const voted = v.votes.has(p.id);
           const a = actions(v.c, v.s, account, v.person, t, p, voted);
-          const left = p.execute_after - t;
+
           return (
             <li key={p.id}>
               <div className="payment-head">
@@ -27,14 +32,20 @@ export function Payments({ v, account, busy, run }: Session & { v: Vault }) {
                   {money(p.amount, v.d)} <bdi>{v.symbol}</bdi> for{" "}
                   {categories[p.category].toLowerCase()}
                 </strong>
-                <span className={"pay p" + p.status}>{STATES[p.status]}</span>
+                <span className={"pay p" + p.status}>
+                  {p.status === 0 && t >= v.c.settle_deadline
+                    ? "Expired"
+                    : STATES[p.status]}
+                </span>
               </div>
               {p.status === 0 ? (
                 <p>
-                  {left > 0n
-                    ? `Pilgrims have ${duration(left)} left to object.`
-                    : "Nobody stopped it in time. It can be paid now."}{" "}
-                  {p.objections} of {needed} objections needed to stop it.
+                  {paymentMessage(p, v.c.settle_deadline, t)}{" "}
+                  {t < p.execute_after && (
+                    <>
+                      {p.objections} of {needed} objections needed to stop it.
+                    </>
+                  )}
                 </p>
               ) : (
                 <p>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Address, short } from "./shared";
+import { Address, Confirm, short } from "./shared";
 import { useTheme } from "./theme";
 
 export type Account = { address: string; kind: "practice" | "wallet" };
@@ -79,7 +79,7 @@ function AccountMenu({
 }: {
   account: Account;
   busy: boolean;
-  signOut: () => void;
+  signOut: (remove?: boolean) => void;
 }) {
   const kind = account.kind === "practice" ? "Practice account" : "Wallet";
   return (
@@ -102,9 +102,29 @@ function AccountMenu({
       <p>
         <Address id={account.address} full />
       </p>
-      <button type="button" className="quiet" disabled={busy} onClick={signOut}>
+      {account.kind === "practice" && (
+        <p>
+          Signing out keeps your key in this browser. Anyone using it can reopen
+          this account.
+        </p>
+      )}
+      <button
+        type="button"
+        className="quiet"
+        disabled={busy}
+        onClick={() => signOut()}
+      >
         Sign out
       </button>
+      {account.kind === "practice" && (
+        <Confirm
+          label="Delete this account"
+          question="Deleting the key from this browser means you lose access to its test money."
+          busy={busy}
+          tone="danger"
+          onConfirm={() => signOut(true)}
+        />
+      )}
     </Menu>
   );
 }
@@ -131,7 +151,7 @@ export function Header({
   account: Account | null;
   busy: boolean;
   signIn: () => void;
-  signOut: () => void;
+  signOut: (remove?: boolean) => void;
 }) {
   return (
     <header className={place === "landing" ? "over" : ""}>

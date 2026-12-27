@@ -1,3 +1,6 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { NextStep } from "./NextStep";
 import { describe, it, expect } from "vitest";
 import { contract, scValToNative } from "@stellar/stellar-sdk";
 import {
@@ -5,7 +8,10 @@ import {
   breakdown,
   duration,
   majority,
-  outlook,
+  paymentMessage,
+  canJoin,
+  partial,
+  tokenLabel,
   money,
   parse,
   validate,
@@ -110,12 +116,23 @@ describe("ledger", () => {
     ])
       expect(validate({ ...c, ...change }, 10n)).not.toEqual({});
   });
-  it("says what happens next in each state", () => {
-    expect(outlook(c, { ...s, status: 0 }, 10n)).toContain("join until");
-    expect(outlook(c, { ...s, status: 0 }, 20n)).toContain("take their money");
-    expect(outlook(c, s, 30n)).toContain("shared back");
-    expect(outlook(c, s, 60n)).toContain("Anyone can start refunds");
-    expect(outlook(c, { ...s, status: 3 }, 60n)).toContain("stopped");
+  it("changes payment guidance at both boundaries", () => {
+    expect(paymentMessage(pay, 60n, 39n)).toContain("object");
+    expect(paymentMessage(pay, 60n, 40n)).toContain("paid now");
+    expect(paymentMessage(pay, 60n, 60n)).toContain("no longer");
+  });
+  it("counts seats separately from partial deposits", () => {
+    const open = { ...s, status: 0, unseated: 3500n };
+    expect(partial(c, open)).toBe(500n);
+    expect(canJoin(c, open, 10n)).toBe(false);
+    expect(canJoin(c, { ...open, fully_paid: 1 }, 20n)).toBe(false);
+  });
+  it("bounds and isolates untrusted symbols", () => {
+    expect(tokenLabel("XLM")).not.toContain("XLM");
+    expect(tokenLabel("xLm")).not.toContain("xLm");
+    expect(tokenLabel("A".repeat(100) + "\u202e")).toBe(
+      "\u2068AAAAAAAAAAAA\u2069",
+    );
   });
   it("needs more than half the seats for a decision", () => {
     expect([1, 2, 3, 4, 5].map(majority)).toEqual([1, 2, 2, 3, 3]);
@@ -173,13 +190,18 @@ it("shows durations in the two largest units", () => {
 });
 describe("new group draft", () => {
   it("starts with an example that is ready to create", () => {
-    const draft = {
-      ...exampleDraft(),
-      costs: [{ category: 0, vendor: factory, cap: "90" }],
-    };
+    const draft = exampleDraft();
     const config = toConfig(draft, contract.NULL_ACCOUNT, 7);
     expect(unassigned(config)).toBe(0n);
-    expect(firstProblem(validate(config, 10n), draft)).toBe(-1);
+    const seeded = draft.costs.every((cost) => cost.vendor);
+    expect(firstProblem(validate(config, 10n), draft)).toBe(seeded ? -1 : 3);
+    const empty = {
+      ...draft,
+      costs: draft.costs.map((cost) => ({ ...cost, vendor: "" })),
+    };
+    expect(
+      firstProblem(validate(toConfig(empty, c.operator, 7), 10n), empty),
+    ).toBe(3);
   });
   it("sends the visitor to the step that holds the problem", () => {
     const draft = exampleDraft();
@@ -191,6 +213,10 @@ describe("new group draft", () => {
       );
     };
     expect(at({ name: "" })).toBe(0);
+    expect(at({ max: "2.5" })).toBe(0);
+    expect(
+      toConfig({ ...draft, token: factory + " " }, c.operator, 7).token,
+    ).toBe(factory);
     expect(at({ join: "" })).toBe(1);
     expect(at({ costs: [] })).toBe(2);
     expect(at({ price: "oops" })).toBe(3);
@@ -203,5 +229,48 @@ describe("new group draft", () => {
   it("splits an amount without losing the remainder", () => {
     expect(splitEvenly(10n, 3)).toEqual([4n, 3n, 3n]);
     expect(splitEvenly(10n, 0)).toEqual([]);
+    expect(splitEvenly(-1n, 2)).toEqual([]);
+    expect(splitEvenly(1n, 2)).toEqual([]);
+  });
+});
+
+describe("pilgrim guidance", () => {
+  const render = (status: number, time: bigint, deposited: bigint) => {
+    const person = { ...p, seated: false, deposited };
+    const v = {
+      id: factory,
+      c,
+      s: { ...s, status, seats: 0, fully_paid: 1 },
+      wallet: "pilgrim",
+      person,
+      payments: [],
+      votes: new Set<number>(),
+      symbol: tokenLabel("XLM"),
+      d: 0,
+    };
+    return renderToStaticMarkup(
+      createElement(NextStep, {
+        v,
+        time,
+        account: v.wallet,
+        busy: false,
+        revision: 0,
+        run: async () => false,
+        signIn: () => {},
+      }),
+    );
+  };
+  it("shows the token address beside an unverified deposit", () => {
+    const html = render(0, 10n, 0n);
+    expect(html).toContain("Unverified token");
+    expect(html).toContain(factory);
+    expect(html).not.toContain("Deposit 1,000 XLM");
+  });
+  it("offers withdrawal instead of waiting for confirmation after expiry", () => {
+    for (const status of [0, 3]) {
+      const html = render(status, 20n, c.price);
+      expect(html).toContain("Take my deposit back");
+      expect(html).not.toContain("Wait for the operator");
+    }
   });
 });

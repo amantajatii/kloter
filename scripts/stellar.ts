@@ -1,4 +1,6 @@
+import { broadcast, retryFailed } from "./receipt.ts";
 import {
+  rpc,
   Asset,
   BASE_FEE,
   Horizon,
@@ -20,6 +22,7 @@ const FRIENDBOT_URL = "https://friendbot.stellar.org";
 const EXPLORER_URL = "https://stellar.expert/explorer/testnet";
 const FRIENDBOT_ATTEMPTS = 4;
 
+const server = new rpc.Server(RPC_URL, { timeout: 15000 });
 export const horizon = new Horizon.Server(HORIZON_URL);
 
 export const txLink = (hash: string): string => `${EXPLORER_URL}/tx/${hash}`;
@@ -154,32 +157,26 @@ async function sendOnce<T>(
   args?: Record<string, unknown>,
 ): Promise<{ value: T; hash: string }> {
   const transaction = await prepare(client, name, args);
-  const sent = await transaction.signAndSend();
-  const hash = sent.sendTransactionResponse?.hash;
-  if (!hash)
-    throw new Error(`"${name}" was submitted without a transaction hash`);
-  return { value: unwrap(sent.result) as T, hash };
+  await transaction.sign();
+  if (!transaction.signed) throw new Error("Missing signature");
+  const result = await broadcast(server, transaction.signed);
+  if (!result.returnValue)
+    throw new Error("Missing return value: " + result.txHash);
+  return {
+    value: unwrap(transaction.options.parseResultXdr(result.returnValue)) as T,
+    hash: result.txHash,
+  };
 }
 
-const CREATE_ATTEMPTS = 4;
-
-/**
- * Two vaults created in the same ledger prepare for the same number, and the
- * later one fails without any effect, so only that call is worth repeating.
- */
 export async function send<T>(
   client: contract.Client,
   name: string,
   args?: Record<string, unknown>,
 ): Promise<{ value: T; hash: string }> {
-  const attempts = name === "create_departure" ? CREATE_ATTEMPTS : 1;
-  for (let i = 1; ; i += 1) {
-    try {
-      return await sendOnce<T>(client, name, args);
-    } catch (error) {
-      if (i >= attempts || error instanceof ContractError) throw error;
-    }
-  }
+  return retryFailed(
+    () => sendOnce<T>(client, name, args),
+    () => console.log(name + " failed on the ledger. Preparing again."),
+  );
 }
 
 /** Passes only when the contract refuses the call for exactly the expected reason. */

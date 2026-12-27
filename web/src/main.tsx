@@ -8,7 +8,12 @@ import { New } from "./New";
 import { VaultPage } from "./Vault";
 import { explorer, submit } from "./chain";
 import { explain } from "./errors";
-import { openPractice, savedPractice, signPractice } from "./practice";
+import {
+  closePractice,
+  openPractice,
+  savedPractice,
+  signPractice,
+} from "./practice";
 import { SignIn, type SignInHandle } from "./SignIn";
 import { usePageMotion } from "./motion";
 import { type Call, type Session } from "./shared";
@@ -84,7 +89,18 @@ function App() {
     }
   }
 
-  async function signOut() {
+  async function signOut(remove = false) {
+    if (account?.kind === "practice") {
+      try {
+        closePractice(remove);
+      } catch {
+        show({
+          tone: "error",
+          text: "Browser storage is blocked. Check your browser settings.",
+        });
+        return;
+      }
+    }
     if (account?.kind === "wallet")
       await (await import("./wallet")).closeWallet().catch(() => undefined);
     setAccount(null);
@@ -92,7 +108,10 @@ function App() {
   }
 
   async function perform(done: string, ...[id, method, ...args]: Call) {
-    if (!account) return dialog.current?.open();
+    if (!account) {
+      dialog.current?.open();
+      return false;
+    }
     show({
       tone: "busy",
       text:
@@ -110,13 +129,23 @@ function App() {
           ? signPractice
           : async (tx) =>
               (await import("./wallet")).signWallet(account.address, tx),
+        () =>
+          show({
+            tone: "busy",
+            text:
+              account.kind === "wallet"
+                ? "The transaction failed. Approve the new request in your wallet to try again."
+                : "The transaction failed. Trying again.",
+          }),
       );
       show({ tone: "done", text: done, hash });
       refresh((n) => n + 1);
       if (created) location.hash = "/vault/" + created;
+      return true;
     } catch (e) {
       show({ tone: "error", text: explain(e) });
       refresh((n) => n + 1);
+      return false;
     }
   }
 
@@ -125,7 +154,7 @@ function App() {
     busy,
     revision,
     signIn: () => dialog.current?.open(),
-    run: (...call) => void perform(...call),
+    run: perform,
   };
 
   const main = useRef<HTMLElement>(null);
@@ -139,7 +168,7 @@ function App() {
         account={account}
         busy={busy}
         signIn={session.signIn}
-        signOut={() => void signOut()}
+        signOut={(remove) => void signOut(remove)}
       />
       <main
         ref={main}
@@ -151,7 +180,7 @@ function App() {
           ) : route.startsWith("#/vault/") ? (
             <VaultPage {...session} id={route.slice(8)} />
           ) : route === "#/app" ? (
-            <Home {...session} />
+            <Home key={session.account} {...session} />
           ) : (
             <Landing section={route === "#/how" ? "how" : undefined} />
           )}

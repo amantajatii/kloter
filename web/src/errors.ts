@@ -1,3 +1,4 @@
+import { UnknownReceipt } from "../../scripts/receipt.ts";
 const messages = [
   "",
   "Use 1–64 bytes for the name.",
@@ -42,7 +43,7 @@ const messages = [
 ];
 export class Notice extends Error {}
 export function explain(e: unknown) {
-  if (e instanceof Notice) return e.message;
+  if (e instanceof Notice || e instanceof UnknownReceipt) return e.message;
   const text =
     typeof e === "object" && e && "message" in e
       ? String(e.message)

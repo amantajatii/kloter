@@ -553,6 +553,9 @@ legend {
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
   pointer-events: auto;
 }
+.toast span {
+  overflow-wrap: anywhere;
+}
 .toast.error {
   background: #b8213a;
 }

@@ -82,8 +82,9 @@ export function SignIn({
         <div className="signin-text">
           <h2 id="signin-title">Try it with test money</h2>
           <p>
-            We make an account in this browser and fill it for you. There is
-            nothing to install and no real money involved.
+            We create or reopen a test account. Its key stays in this browser
+            after sign-out. Anyone using this browser can reopen it. You can
+            delete it in the account menu.
           </p>
           {error && (
             <p className="help bad" role="alert">

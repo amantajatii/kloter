@@ -17,7 +17,7 @@ import {
   type Cost,
   type Draft,
 } from "./draft";
-import { short } from "./shared";
+import { short, TokenWarning } from "./shared";
 
 export type StepProps = {
   draft: Draft;
@@ -26,6 +26,7 @@ export type StepProps = {
   d: number;
   errors: Partial<Record<FieldName, string>>;
   tokenError: string;
+  retryToken: () => void;
   edit: (patch: Partial<Draft>) => void;
 };
 
@@ -305,11 +306,11 @@ function PricesStep(props: StepProps) {
         cost.category === category ? { ...cost, ...change } : cost,
       ),
     });
+  const parts =
+    config.operator_fee < 0n
+      ? []
+      : splitEvenly(config.price - config.operator_fee, draft.costs.length);
   const share = () => {
-    const parts = splitEvenly(
-      config.price - config.operator_fee,
-      draft.costs.length,
-    );
     edit({
       costs: draft.costs.map((cost, i) => ({
         ...cost,
@@ -317,7 +318,7 @@ function PricesStep(props: StepProps) {
       })),
     });
   };
-  const canShare = config.price > 0n && config.operator_fee >= 0n;
+  const canShare = parts.length > 0;
   return (
     <>
       <div className="pair">
@@ -418,7 +419,7 @@ function PricesStep(props: StepProps) {
         </p>
       )}
       <details
-        open={ownToken || !!errors.token}
+        open={ownToken || !!errors.token || !!tokenError}
         onToggle={(e) => openToken(e.currentTarget.open)}
       >
         <summary>Use a different token</summary>
@@ -438,6 +439,11 @@ function PricesStep(props: StepProps) {
             />
           )}
         </Field>
+        {tokenError && (
+          <button type="button" onClick={props.retryToken}>
+            Retry token lookup
+          </button>
+        )}
       </details>
     </>
   );
@@ -456,6 +462,7 @@ function ReviewStep({ draft, config, symbol, d }: StepProps) {
         <p>
           for each of {draft.min} to {draft.max} pilgrims
         </p>
+        <TokenWarning id={config.token} />
       </div>
       <dl>
         {config.budget.map((b) => (

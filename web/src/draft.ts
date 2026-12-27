@@ -88,7 +88,7 @@ export function unassigned(c: Config): bigint | null {
 
 /** Shares an amount between costs; the first ones take the remainder. */
 export function splitEvenly(total: bigint, parts: number): bigint[] {
-  if (parts < 1 || total < 0n) return [];
+  if (parts < 1 || total < BigInt(parts)) return [];
   const share = total / BigInt(parts);
   const extra = Number(total % BigInt(parts));
   return Array.from({ length: parts }, (_, i) => share + (i < extra ? 1n : 0n));
@@ -123,8 +123,7 @@ export const STEPS: Step[] = [
     label: "Dates",
     hint: "If the trip is not confirmed in time, everyone gets their money back.",
     fields: ["join", "settle", "objection"],
-    answer: (draft) =>
-      "Join by " + when(seconds(draft.join)).replace(/,? \d\d:\d\d$/, ""),
+    answer: (draft) => "Join by " + when(seconds(draft.join)).split(",")[0],
   },
   {
     title: "Choose the costs",

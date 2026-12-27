@@ -5,14 +5,14 @@ import { useVerdictMotion } from "./motion";
 const PILGRIMS = ["Siti", "Budi", "Aminah", "Hasan", "Rina"];
 const NEEDED = majority(PILGRIMS.length);
 
-type Outcome = "waiting" | "stopped" | "paid";
+type Outcome = "waiting" | "stopped" | "ready";
 
 /** A local model of the objection rule. Nothing here touches the network. */
 export function Review() {
   const [objected, setObjected] = useState<string[]>([]);
   const [timeUp, finish] = useState(false);
   const outcome: Outcome =
-    objected.length >= NEEDED ? "stopped" : timeUp ? "paid" : "waiting";
+    objected.length >= NEEDED ? "stopped" : timeUp ? "ready" : "waiting";
   const card = useRef<HTMLDivElement>(null);
   useVerdictMotion(card, outcome);
   const left = NEEDED - objected.length;
@@ -23,7 +23,7 @@ export function Review() {
         : `${left} more ${left === 1 ? "objection" : "objections"} and the payment stops.`,
     stopped:
       "Stopped. The hotel gets nothing and all 5 pilgrims can take their money back.",
-    paid: "Nobody stopped it in time, so the hotel has been paid. That money cannot come back.",
+    ready: "Time is up. The hotel can now be paid.",
   }[outcome];
 
   return (
@@ -43,14 +43,8 @@ export function Review() {
               <button
                 type="button"
                 aria-pressed={on}
-                disabled={outcome !== "waiting"}
-                onClick={() =>
-                  setObjected(
-                    on
-                      ? objected.filter((x) => x !== name)
-                      : [...objected, name],
-                  )
-                }
+                disabled={on || outcome !== "waiting"}
+                onClick={() => setObjected([...objected, name])}
               >
                 {name}
                 <span>
@@ -58,7 +52,7 @@ export function Review() {
                     ? "400 XLM back"
                     : on
                       ? "Objects"
-                      : "Agrees"}
+                      : "No vote"}
                 </span>
               </button>
             </li>

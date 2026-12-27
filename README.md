@@ -35,13 +35,13 @@ npm install
 npm run demo
 ```
 
-The demo creates new testnet accounts, opens two departures on the live factory, and prints an explorer link for each main step. It shows:
+The demo creates new testnet accounts, issues its own test token (tUSDC), opens two departures on the live factory, and prints an explorer link for each main step. It shows:
 
 - the operator trying to pay double fares from group A's vault, and the contract refusing with `CapExceeded`
 - group B objecting to a hotel bill and taking back every deposit
 - group A's airline being paid, then the operator, after a majority confirms departure
 
-It stops with an error if any of these outcomes differ. Demo deadlines are seconds and minutes instead of weeks.
+It checks the refusal code, both objections, each refund, the empty refund pool, the airline balance change and the final group status. Demo deadlines are seconds and minutes instead of weeks.
 
 To open the web app:
 
@@ -55,7 +55,7 @@ Open the address it prints. The landing page explains the idea and lets you stop
 2. Press **Next** through the five steps to create the example group, deposit the price of the one seat it needs, and confirm the trip.
 3. Propose a payment, object to it, and take your refund.
 
-You can also use your own Varial (formerly Freighter) wallet set to Testnet. Group pages can be read without signing in.
+You can also use your own Varial (formerly Freighter) wallet set to Testnet. Group pages can be read without signing in. Practice groups default to native test XLM. Other token contracts can report misleading symbols or balances. Check the token address before signing.
 
 ### Contracts
 
@@ -66,7 +66,8 @@ make test             # build and run the contract tests
 make lint             # rustfmt and clippy
 npm run test:web      # web unit tests
 npm run typecheck     # scripts and web
-npm run deploy:testnet  # deploy your own factory
+npm run deploy:testnet  # deploy your own factory after make build
+npm run seed            # restore sample groups and funded example vendors
 ```
 
 No environment variables are required. Optional overrides: `FACTORY_ID` and `RPC_URL` for scripts, `VITE_FACTORY` and `VITE_RPC_URL` for the web app.
@@ -90,9 +91,9 @@ No environment variables are required. Optional overrides: `FACTORY_ID` and `RPC
 - **Votes can be bought.** An operator could buy seats in its own group. Each one costs a full seat price, but a majority would control the outcome.
 - **Departure is decided by votes, not proof.** Pilgrims should confirm only after they have left, because confirming also releases unspent budget to the operator. If most pilgrims never vote, an honest operator loses its fee.
 - **A vault cannot be fixed.** With no admin and no upgrades, a bug in a live vault would stay there.
-- **Two groups created in the same few seconds compete for one number.** The factory numbers its vaults, so the later transaction fails without moving money. The app and scripts prepare it again automatically.
+- **Two groups created in the same few seconds compete for one number.** The factory numbers its vaults, so the later transaction fails without moving money. After a confirmed ledger failure the app and scripts prepare a fresh transaction, up to four attempts in total. A wallet asks for a new signature each time. If the outcome is unknown, check the original hash before trying again.
 - **Evidence is only a file hash.** The app does not store or check the invoice.
-- **Practice accounts are for testing only.** Their key is kept in the browser's local storage.
+- **Practice accounts are for testing only.** Their key stays in local storage after sign-out. Anyone using that browser can reopen the account. Choosing **Delete this account** removes its key and access to its test money.
 - **Signing with a browser wallet has not been tested yet.** Every step in the web app has been run on testnet with a practice account.
 
 ## Code

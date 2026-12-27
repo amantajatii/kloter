@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { StrKey } from "@stellar/stellar-sdk";
 import { encode, factory, token } from "./chain";
-import { money, now, validate } from "./domain";
+import { validate } from "./domain";
 import {
   exampleDraft,
   firstProblem,
@@ -12,7 +12,7 @@ import {
 } from "./draft";
 import { DotMatrix, type DotOptions } from "./DotMatrix";
 import { useStepMotion } from "./motion";
-import { ArrowIcon, useRead, type Session } from "./shared";
+import { ArrowIcon, useClock, useRead, type Session } from "./shared";
 import { STEP_VIEWS } from "./steps";
 
 const LAST = STEPS.length - 1;
@@ -34,38 +34,36 @@ export function New({ account, busy, run, signIn }: Session) {
   const heading = useRef<HTMLHeadingElement>(null);
   useStepMotion(panel, step, heading);
 
+  const time = useClock();
+  const tokenId = draft.token.trim();
   const asset = useRead(
     () =>
-      StrKey.isValidContract(draft.token)
-        ? token(draft.token)
-        : Promise.resolve(null),
-    draft.token,
+      StrKey.isValidContract(tokenId) ? token(tokenId) : Promise.resolve(null),
+    tokenId,
   );
   const d = asset.value?.d ?? 7;
   const symbol = asset.value?.symbol ?? "";
   const config = toConfig(draft, account, d);
-  const problems = validate(config, now());
+  const problems = validate(config, time);
+  if (!asset.value && !problems.token)
+    problems.token = asset.error || "Checking token details.";
   const errors = checked ? stepErrors(step, problems, draft) : {};
   const View = STEP_VIEWS[step];
   const { title, hint } = STEPS[step];
 
   function go(to: number) {
-    check(false);
-    setStep(to);
-    reach((furthest) => Math.max(furthest, to));
+    const broken = firstProblem(problems, draft);
+    const blocked = to >= step && broken >= 0 && broken < to;
+    const target = blocked ? broken : to;
+    check(blocked);
+    setStep(target);
+    reach((furthest) => Math.max(furthest, target));
   }
 
   function next() {
-    if (Object.keys(stepErrors(step, problems, draft)).length)
-      return check(true);
     if (step < LAST) return go(step + 1);
+    if (firstProblem(problems, draft) >= 0) return go(LAST);
     if (!account) return signIn();
-    // Dates can expire and the account can change while the form is open.
-    const broken = firstProblem(problems, draft);
-    if (broken >= 0) {
-      go(broken);
-      return check(true);
-    }
     if (asset.value)
       run("Your group is ready.", factory, "create_departure", encode(config));
   }
@@ -120,6 +118,7 @@ export function New({ account, busy, run, signIn }: Session) {
               d={d}
               errors={errors}
               tokenError={asset.error}
+              retryToken={asset.retry}
               edit={(patch: Partial<Draft>) => setDraft({ ...draft, ...patch })}
             />
           </fieldset>
@@ -132,14 +131,11 @@ export function New({ account, busy, run, signIn }: Session) {
         </a>
         <p>
           {step === LAST && config.price > 0n ? (
-            <>
-              Up to {money(config.price * BigInt(config.max_seats || 0), d)}{" "}
-              {symbol} of test money in this vault.
-            </>
+            <>{config.max_seats} seats maximum. All money is test money.</>
           ) : (
             <>
-              <strong>Practice mode.</strong> This example is ready to use. All
-              money is test money.
+              <strong>Practice mode.</strong> Check the details before creating
+              your group. All money is test money.
             </>
           )}
         </p>

@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { vault, type Vault } from "./chain";
+import { explorer, vault, type Vault } from "./chain";
 import { CostIcon, FEE_ICON } from "./CostIcon";
 import {
   breakdown,
@@ -7,7 +7,7 @@ import {
   duration,
   majority,
   money,
-  now,
+  partial,
   remaining,
   when,
 } from "./domain";
@@ -15,12 +15,19 @@ import { useBarMotion } from "./motion";
 import { NextStep } from "./NextStep";
 import { Badge, SplitBar, TestMode } from "./parts";
 import { Payments } from "./Payments";
-import { Address, ReadError, Skeleton, useRead, type Session } from "./shared";
+import {
+  Address,
+  ReadError,
+  Skeleton,
+  useClock,
+  useRead,
+  type Session,
+} from "./shared";
 
 /** Deadline and refund rule, before anyone is asked for money. */
-function KeyFacts({ v }: { v: Vault }) {
+function KeyFacts({ v, t }: { v: Vault; t: bigint }) {
   const { c, s } = v;
-  const t = now();
+
   const end = s.status === 0 ? c.join_deadline : c.settle_deadline;
   const left = end > t ? duration(end - t) + " left" : "Deadline passed";
   const facts = [
@@ -52,10 +59,14 @@ function KeyFacts({ v }: { v: Vault }) {
       value: `${s.seats || s.fully_paid} of ${c.max_seats}`,
       note:
         s.status === 0
-          ? s.fully_paid >= c.min_seats
-            ? "Enough to confirm the trip"
-            : `${c.min_seats - s.fully_paid} more needed to confirm`
-          : `${majority(s.seats)} votes decide for the group`,
+          ? t >= end
+            ? "Joining has closed"
+            : s.fully_paid >= c.min_seats
+              ? "Enough to confirm the trip"
+              : `${c.min_seats - s.fully_paid} more needed to confirm`
+          : s.seats === 0
+            ? "No seats were locked"
+            : `${majority(s.seats)} votes decide for the group`,
     },
   ];
   return (
@@ -73,8 +84,9 @@ function KeyFacts({ v }: { v: Vault }) {
 
 function Collected({ v }: { v: Vault }) {
   const { c, s, d, symbol } = v;
-  const goal = c.price * BigInt(c.max_seats);
-  const share = (n: bigint) => `${Number((n * 1000n) / goal) / 10}%`;
+  const share = (seats: number) =>
+    Math.min(100, (seats / c.max_seats) * 100) + "%";
+  const extra = partial(c, s);
   return (
     <section className="block">
       <h2>Collected so far</h2>
@@ -82,15 +94,21 @@ function Collected({ v }: { v: Vault }) {
         {money(s.unseated, d)} <bdi>{symbol}</bdi>
       </p>
       <div className="goal" aria-hidden="true">
-        <span style={{ width: share(s.unseated) }} />
-        <i style={{ left: share(c.price * BigInt(c.min_seats)) }} />
+        <span style={{ width: share(s.fully_paid) }} />
+        <i style={{ left: share(c.min_seats) }} />
       </div>
       <p className="goal-note">
+        <span>{s.fully_paid} fully paid</span>
         <span>
-          Trip can go ahead from {money(c.price * BigInt(c.min_seats), d)}
+          {c.min_seats} required, {c.max_seats} maximum
         </span>
-        <span>Full at {money(goal, d)}</span>
       </p>
+      {extra > 0n && (
+        <p className="help">
+          Includes {money(extra, d)} <bdi>{symbol}</bdi> in partial deposits.
+          They do not count as paid seats.
+        </p>
+      )}
     </section>
   );
 }
@@ -176,6 +194,9 @@ function Allocation({ v }: { v: Vault }) {
               <span>
                 Only to <Address id={line.vendor} />
               </span>
+              {s.seats > 0 && (
+                <span>{money(line.paid, d)} paid to this vendor</span>
+              )}
               {spending && (
                 <span>
                   {money(remaining(line), d)} of {money(line.cap_total, d)} left
@@ -231,6 +252,9 @@ function Rules({ v }: { v: Vault }) {
           </li>
         ))}
       </ol>
+      <a href={explorer + "contract/" + v.id} target="_blank" rel="noreferrer">
+        See every transaction
+      </a>
       <details>
         <summary>Check every address yourself</summary>
         <dl className="facts">
@@ -260,14 +284,26 @@ function Rules({ v }: { v: Vault }) {
 
 export function VaultPage(props: Session & { id: string }) {
   const { account, id, revision } = props;
+  const time = useClock();
   const { value, last, error, retry } = useRead(
     () => vault(id, account),
     id + account + revision,
     true,
   );
-  const v = value ?? (last?.id === id ? last : undefined);
+  const previous = last?.wallet && last.wallet !== account ? undefined : last;
+  const v = value === undefined ? previous : value;
   const page = useRef<HTMLDivElement>(null);
   useBarMotion(page, !!v);
+  if (v === null)
+    return (
+      <>
+        <div className="alert" role="alert">
+          <p>This address is not listed by Kloter. Do not send money here.</p>
+          <Address id={id} full />
+        </div>
+        <a href="#/app">All groups</a>
+      </>
+    );
   if (!v)
     return error ? (
       <ReadError message={error} retry={retry} />
@@ -276,20 +312,12 @@ export function VaultPage(props: Session & { id: string }) {
     );
   const { s, c } = v;
   const waiting = v.payments.some((p) => p.status === 0);
-  const current = { ...props, busy: props.busy || !value };
+  const current = { ...props, time, busy: props.busy || !value || !!error };
   const payments = s.payment_count > 0 && <Payments {...current} v={v} />;
   return (
     <>
       <TestMode />
       {error && <ReadError message={error} retry={retry} />}
-      {!v.listed && (
-        <div className="alert" role="alert">
-          <p>
-            Do not send money here. This address was not created by Kloter, so
-            its figures cannot be trusted.
-          </p>
-        </div>
-      )}
       <a className="back" href="#/app">
         All groups
       </a>
@@ -299,9 +327,9 @@ export function VaultPage(props: Session & { id: string }) {
         </h1>
         <Badge status={s.status} />
       </div>
-      <KeyFacts v={v} />
+      <KeyFacts v={v} t={time} />
       <div className="columns" ref={page}>
-        {v.listed && <NextStep {...current} v={v} />}
+        <NextStep {...current} v={v} />
         <div className="blocks">
           {waiting && payments}
           {s.status === 0 || s.seats === 0 ? (

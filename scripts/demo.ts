@@ -30,8 +30,8 @@ const SEATS_PER_GROUP = 3;
 const TERMS = {
   minSeats: SEATS_PER_GROUP,
   maxSeats: SEATS_PER_GROUP,
-  joinSeconds: 120,
-  objectionSeconds: 20,
+  joinSeconds: 240,
+  objectionSeconds: 75,
   settleSeconds: 420,
 };
 
@@ -72,6 +72,10 @@ async function main(): Promise<void> {
   const factory = await connect(factoryId, cast.operator);
   const open = (name: string, pilgrims: Keypair[]): Promise<Group> =>
     openGroup(factory, cast, { ...TERMS, name, pilgrims });
+  const token = await connect(cast.token, cast.operator);
+  const balance = (owner: Keypair) =>
+    read<bigint>(token, "balance", { id: owner.publicKey() });
+  const airlineBefore = await balance(cast.airline);
   const groupA = await open(
     "Demo: departure A",
     cast.pilgrims.slice(0, SEATS_PER_GROUP),
@@ -114,20 +118,34 @@ async function main(): Promise<void> {
     evidence_hash: evidence("airline invoice, group A"),
   });
   logTx("A: airline payment proposed", ticket.hash);
+  const voters = await Promise.all(
+    groupB.pilgrims.slice(0, 2).map((pilgrim) => connect(groupB.id, pilgrim)),
+  );
   const bill = await send<number>(groupB.operator, "propose_payment", {
     category: CATEGORY.accommodation,
     amount: HOTEL_CAP * BigInt(SEATS_PER_GROUP),
     evidence_hash: evidence("unverified hotel invoice, group B"),
   });
   logTx("B: hotel payment proposed", bill.hash);
-  for (const pilgrim of groupB.pilgrims.slice(0, 2)) {
-    const client = await connect(groupB.id, pilgrim);
-    const { hash } = await send(client, "object", {
-      pilgrim: pilgrim.publicKey(),
-      payment_id: bill.value,
-    });
-    logTx("B: a pilgrim objects", hash);
-  }
+  await Promise.all(
+    voters.map(async (client, i) => {
+      const pilgrim = groupB.pilgrims[i];
+      const { hash } = await send(client, "object", {
+        pilgrim: pilgrim.publicKey(),
+        payment_id: bill.value,
+      });
+      logTx("B: a pilgrim objects", hash);
+    }),
+  );
+  expectEqual(
+    (
+      await read<{ objections: number }>(groupB.operator, "payment", {
+        id: bill.value,
+      })
+    ).objections,
+    2,
+    "Objections",
+  );
   expectEqual((await showSummary("B", groupB)).status, 3, "Departure B status");
 
   step("5. Group B takes its money back without asking the operator");
@@ -137,6 +155,7 @@ async function main(): Promise<void> {
       const refund = await send<bigint>(client, "claim_refund", {
         pilgrim: pilgrim.publicKey(),
       });
+      expectEqual(refund.value, PRICE, "Refund per pilgrim");
       logTx(`B: refunded ${money(refund.value)}`, refund.hash);
     }),
   );
@@ -155,6 +174,11 @@ async function main(): Promise<void> {
   const executed = await send(groupA.operator, "execute_payment", {
     payment_id: ticket.value,
   });
+  expectEqual(
+    (await balance(cast.airline)) - airlineBefore,
+    fares,
+    "Airline received",
+  );
   logTx(`A: airline received ${money(fares)}`, executed.hash);
 
   step(

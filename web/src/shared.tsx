@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { xdr } from "@stellar/stellar-sdk";
-import { explorer } from "./chain";
+import { now } from "./domain";
+import { fresh, server, testXlm, explorer } from "./chain";
 import { explain } from "./errors";
 
 export type Call = [id: string, method: string, ...args: xdr.ScVal[]];
@@ -9,9 +10,50 @@ export type Session = {
   busy: boolean;
   revision: number;
   signIn: () => void;
-  run: (done: string, ...call: Call) => void;
+  run: (done: string, ...call: Call) => Promise<boolean>;
 };
 
+export function TokenWarning({ id }: { id: string }) {
+  return id === testXlm ? null : (
+    <p className="help bad">
+      Unverified token. This is not native XLM. Check the contract before
+      signing. <Address id={id} full />
+    </p>
+  );
+}
+export function useClock() {
+  const [time, tick] = useState(now);
+  useEffect(() => {
+    let stopped = false,
+      offset = 0n;
+    const update = () => tick(now() + offset);
+    async function sync() {
+      try {
+        const ledger = await fresh(async () => {
+          const { sequence, closeTime } = await server.getLatestLedger();
+          return { latestLedger: sequence, closeTime };
+        });
+        if (stopped) return;
+        const close = BigInt(ledger.closeTime);
+        if (close > 0n) {
+          offset = close - now();
+          update();
+        }
+      } catch {
+        // Keep ticking from the last successful sync during RPC outages.
+      }
+    }
+    void sync();
+    const timer = setInterval(update, 1000);
+    const refresh = setInterval(sync, 60000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      clearInterval(refresh);
+    };
+  }, []);
+  return time;
+}
 export const short = (a: string) => a.slice(0, 4) + "…" + a.slice(-4);
 
 export function ExternalIcon() {
@@ -135,7 +177,6 @@ export function useRead<T>(load: () => Promise<T>, key: string, poll = false) {
         running = false;
       }
     }
-    fail("");
     void refresh();
     const tick = () => {
       if (!document.hidden) void refresh();
