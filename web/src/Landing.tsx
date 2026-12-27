@@ -1,10 +1,9 @@
 import { useEffect, useRef } from "react";
-import { CellField } from "./CellField";
 import { CostIcon, FEE_ICON } from "./CostIcon";
-import { DotMatrix } from "./DotMatrix";
 import { Drum } from "./Drum";
-import { FlowGradient } from "./FlowGradient";
+import { LetterField } from "./LetterField";
 import { glideTo, toTop, useLandingMotion } from "./motion";
+import { PhotoDots } from "./PhotoDots";
 import { Review } from "./Review";
 import { ArrowIcon, ExternalIcon } from "./shared";
 import { Window } from "./Window";
@@ -114,11 +113,10 @@ function BentoCell({ cell }: { cell: Cell }) {
   return (
     <li className="picture">
       <img src={src} alt="" loading="lazy" width="800" height="1067" />
-      <DotMatrix
+      <PhotoDots
         src={src}
         range={cell.photo === "courtyard" ? [0.91, 0.52] : undefined}
         pitch={7}
-        reach={90}
         every={7000}
       />
       <div>
@@ -132,7 +130,6 @@ function BentoCell({ cell }: { cell: Cell }) {
 function RuleCard({ side }: { side: "law" | "kloter" }) {
   return (
     <article className={"rule-card " + side}>
-      {side === "kloter" && <FlowGradient />}
       <h3>{side === "law" ? "Regulation 38/2021" : "Kloter"}</h3>
       <dl>
         {RULES.map((rule) => (
@@ -180,7 +177,7 @@ export function Landing({ section }: { section?: string }) {
         </div>
         <div className="hatch" aria-hidden="true" />
         <div className="hero-stage">
-          <DotMatrix
+          <PhotoDots
             src="/photos/medina-small.webp"
             focus={[0.5, 0.55]}
             range={[0.66, 0.97]}
@@ -200,7 +197,7 @@ export function Landing({ section }: { section?: string }) {
             height="2400"
             alt="Pilgrims around the Kaaba in the Grand Mosque of Makkah"
           />
-          <DotMatrix range={[0.76, 0.16]} src="/photos/kaaba-small.webp" />
+          <PhotoDots range={[0.76, 0.16]} src="/photos/kaaba-small.webp" />
           <p className="arrive-line">One day you will stand here.</p>
         </div>
         <div className="arrive-slot" aria-hidden="true" />
@@ -226,7 +223,7 @@ export function Landing({ section }: { section?: string }) {
       </section>
 
       <section className="try">
-        <CellField />
+        <LetterField />
         <div className="try-text">
           <h2>Would you let this payment through?</h2>
           <p>
@@ -282,7 +279,7 @@ export function Landing({ section }: { section?: string }) {
             <ArrowIcon direction="right" />
           </a>
         </div>
-        <DotMatrix
+        <PhotoDots
           src="/photos/medina-small.webp"
           range={[0.66, 0.97]}
           focus={[0.5, 0.4]}

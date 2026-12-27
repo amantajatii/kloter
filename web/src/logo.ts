@@ -12,10 +12,16 @@ export type Theme = (typeof THEMES)[keyof typeof THEMES];
 export const currentTheme = (): Theme =>
   THEMES[document.documentElement.dataset.theme === "light" ? "light" : "dark"];
 
+/** Some panels stay dark on the light theme, and their dots with them. */
+export const themeOf = (element: Element): Theme =>
+  getComputedStyle(element).getPropertyValue("--dots") === "day"
+    ? { ...THEMES.light, from: THEMES.light.to, to: THEMES.light.from }
+    : THEMES.dark;
+
 export const letter = (seed: number, time: number) =>
   LETTERS[Math.floor(seed * 997 + time / 90) % LETTERS.length];
 
-const shade = ({ from, to }: Theme, t: number) =>
+export const shade = ({ from, to }: Theme, t: number) =>
   `rgb(${from.map((c, i) => Math.round(c + (to[i] - c) * t)).join()})`;
 
 /** Points of a grid that fall inside the logo, measured from its centre. */

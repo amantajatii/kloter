@@ -10,14 +10,14 @@ import {
   toConfig,
   type Draft,
 } from "./draft";
-import { DotMatrix, type DotOptions } from "./DotMatrix";
+import { PhotoDots, type PhotoDotsProps } from "./PhotoDots";
 import { useStepMotion } from "./motion";
 import { ArrowIcon, useClock, useRead, type Session } from "./shared";
 import { STEP_VIEWS } from "./steps";
 
 const LAST = STEPS.length - 1;
 /** One picture for each step. */
-const SCENES: DotOptions[] = [
+const SCENES: PhotoDotsProps[] = [
   { src: "/photos/kaaba-small.webp", range: [0.76, 0.16] },
   { src: "/photos/flight.webp" },
   { src: "/photos/hotel.webp" },
@@ -100,7 +100,7 @@ export function New({ account, busy, run, signIn }: Session) {
 
       <div className="stage" ref={panel}>
         <div className="lead">
-          <DotMatrix {...SCENES[step]} pitch={9} every={9000} />
+          <PhotoDots {...SCENES[step]} pitch={9} every={9000} />
           <div className="lead-text">
             <h1 ref={heading} tabIndex={-1}>
               {title}

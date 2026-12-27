@@ -690,8 +690,7 @@ dialog::backdrop {
 select option {
   background: var(--raised);
 }
-.dots,
-.flow {
+.dots {
   display: block;
   position: absolute;
   inset: 0;

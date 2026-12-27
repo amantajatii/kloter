@@ -1,5 +1,5 @@
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
-import { DotMatrix } from "./DotMatrix";
+import { PhotoDots } from "./PhotoDots";
 import { useDialogMotion } from "./motion";
 
 export type AccountKind = "practice" | "wallet";
@@ -51,11 +51,10 @@ export function SignIn({
     >
       <div className="signin-body">
         <div className="signin-stage" aria-hidden="true">
-          <DotMatrix
+          <PhotoDots
             range={[0.76, 0.16]}
             src="/photos/kaaba-small.webp"
             pitch={8}
-            reach={70}
           />
           <div className={"pass" + (pending ? " working" : "")}>
             <span className="pass-name">Practice account</span>

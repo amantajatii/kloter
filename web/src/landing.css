@@ -198,46 +198,18 @@ header.over.tucked:not(:focus-within) {
 .try > * {
   position: relative;
 }
-.cells {
+.field-ground {
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-auto-rows: 114px;
-  overflow: hidden;
+  --line: rgb(var(--tone) / 0.13) 0 1px;
+  background:
+    linear-gradient(90deg, var(--line), transparent 1px) -1px 0 / 88px 88px,
+    linear-gradient(var(--line), transparent 1px) 0 -1px / 88px 88px;
   pointer-events: none;
 }
-.cells > span {
-  display: grid;
-  border: solid rgb(var(--tone) / 0.13);
-  border-width: 0 1px 1px 0;
-  transition: background-color 1100ms ease-out;
-}
-.cells > .lit {
-  background: rgb(255 98 21 / 0.24);
-  transition-duration: 120ms;
-}
-.cells b {
-  display: grid;
-  align-content: space-between;
-  margin: 7px;
-  padding: 9px;
-  background: var(--ink);
-  color: var(--night);
-  font: 0.75rem/1.2 var(--mono);
-  text-align: center;
-  animation: unfold 320ms cubic-bezier(0.34, 1.4, 0.64, 1);
-}
-.cells i {
-  font-style: normal;
-}
-.cells i:nth-child(2) {
-  font-size: 1rem;
-}
-@keyframes unfold {
-  from {
-    scale: 0.4;
-    opacity: 0;
-  }
+.field-ground canvas {
+  width: 100%;
+  height: 100%;
 }
 .try-text {
   max-width: 560px;
@@ -471,17 +443,38 @@ header.over.tucked:not(:focus-within) {
   isolation: isolate;
 }
 .rule-card.kloter {
-  background: linear-gradient(160deg, #7b3627, #3a170a);
+  background: #2a120a;
+  overflow: hidden;
 }
-.rule-card .flow {
-  z-index: -2;
-}
+/* Two lamps drifting behind the card, dim enough to read over */
+.rule-card.kloter::before,
 .rule-card.kloter::after {
   content: "";
   position: absolute;
-  inset: 0;
   z-index: -1;
-  background: rgb(8 9 11 / 0.48);
+  width: 90%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #a8481a, transparent);
+  opacity: 0.75;
+  animation: lamp 17s ease-in-out infinite alternate;
+}
+.rule-card.kloter::before {
+  top: -45%;
+  left: -30%;
+}
+.rule-card.kloter::after {
+  right: -35%;
+  bottom: -55%;
+  background: radial-gradient(closest-side, #8a5a1c, transparent);
+  animation-duration: 23s;
+  animation-direction: alternate-reverse;
+}
+@keyframes lamp {
+  to {
+    translate: 48% 36%;
+    scale: 1.25;
+  }
 }
 .rule-card h3 {
   margin-bottom: clamp(36px, 6vw, 88px);
