@@ -1,7 +1,13 @@
 import { useEffect, useRef } from "react";
-import { glideTo, useLandingMotion } from "./motion";
+import { CellField } from "./CellField";
+import { CostIcon, FEE_ICON } from "./CostIcon";
+import { DotMatrix } from "./DotMatrix";
+import { Drum } from "./Drum";
+import { FlowGradient } from "./FlowGradient";
+import { glideTo, toTop, useLandingMotion } from "./motion";
 import { Review } from "./Review";
 import { ArrowIcon, ExternalIcon } from "./shared";
+import { Window } from "./Window";
 
 const SOURCES = {
   police:
@@ -9,41 +15,62 @@ const SOURCES = {
   regulation: "https://peraturan.go.id/id/pp-no-38-tahun-2021",
   code: "https://github.com/amantajatii/kloter",
 };
-const STEPS = [
+type Cell =
+  | { kind: "step"; title: string; text: string }
+  | { kind: "fact"; value: string; text: string; icon: number | "vote" }
+  | { kind: "photo"; photo: string; title: string; text: string };
+
+const CELLS: Cell[] = [
   {
+    kind: "step",
     title: "Pay into your own group",
     text: "The price, the vendors and the most each one can receive are fixed before anyone pays. Until the trip is confirmed, you can take everything back.",
   },
   {
-    title: "Check every payment",
-    text: "The operator has to ask before paying a vendor. You get time to look at it. If more than half the group objects, all spending stops.",
-  },
-  {
-    title: "Travel, or get the rest back",
-    text: "The operator is paid last, after most of the group says it has departed. If the date passes first, the money left is shared back.",
-  },
-];
-
-const COSTS = [
-  {
+    kind: "photo",
     photo: "flight",
     title: "Flights",
     text: "Only the airline named at the start.",
   },
   {
+    kind: "fact",
+    value: "100%",
+    text: "back until the trip is confirmed",
+    icon: 5,
+  },
+  {
+    kind: "photo",
     photo: "hotel",
     title: "Stays in Makkah",
     text: "Never more than the limit for each pilgrim.",
   },
   {
+    kind: "fact",
+    value: "1 vote",
+    text: "for every paid seat, on every payment",
+    icon: "vote",
+  },
+  {
+    kind: "step",
+    title: "Check every payment",
+    text: "The operator has to ask before paying a vendor. You get time to look at it. If more than half the group objects, all spending stops.",
+  },
+  {
+    kind: "step",
+    title: "Travel, or get the rest back",
+    text: "The operator is paid last, after most of the group says it has departed. If the date passes first, the money left is shared back.",
+  },
+  {
+    kind: "photo",
     photo: "courtyard",
     title: "Guides in Medina",
     text: "Paid for this group, from this group's money.",
   },
   {
-    photo: "doorway",
-    title: "Everyone's say",
-    text: "One paid seat, one vote on every payment.",
+    kind: "fact",
+    value: "Last",
+    text: "is when the operator gets paid",
+    icon: FEE_ICON,
   },
 ];
 
@@ -65,6 +92,60 @@ const RULES = [
   },
 ];
 
+function BentoCell({ cell }: { cell: Cell }) {
+  if (cell.kind === "step")
+    return (
+      <li className="step">
+        <h3>{cell.title}</h3>
+        <p>{cell.text}</p>
+      </li>
+    );
+  if (cell.kind === "fact")
+    return (
+      <li className="fact">
+        <p className="fact-value">{cell.value}</p>
+        <p>{cell.text}</p>
+        <span className="bracket">
+          <CostIcon category={cell.icon} />
+        </span>
+      </li>
+    );
+  const src = `/photos/${cell.photo}.webp`;
+  return (
+    <li className="picture">
+      <img src={src} alt="" loading="lazy" width="800" height="1067" />
+      <DotMatrix
+        src={src}
+        range={cell.photo === "courtyard" ? [0.91, 0.52] : undefined}
+        pitch={7}
+        reach={90}
+        every={7000}
+      />
+      <div>
+        <h3>{cell.title}</h3>
+        <p>{cell.text}</p>
+      </div>
+    </li>
+  );
+}
+
+function RuleCard({ side }: { side: "law" | "kloter" }) {
+  return (
+    <article className={"rule-card " + side}>
+      {side === "kloter" && <FlowGradient />}
+      <h3>{side === "law" ? "Regulation 38/2021" : "Kloter"}</h3>
+      <dl>
+        {RULES.map((rule) => (
+          <div key={rule.question}>
+            <dt>{rule.question}</dt>
+            <dd>{rule[side]}</dd>
+          </div>
+        ))}
+      </dl>
+    </article>
+  );
+}
+
 export function Landing({ section }: { section?: string }) {
   const page = useRef<HTMLDivElement>(null);
   useLandingMotion(page);
@@ -75,67 +156,60 @@ export function Landing({ section }: { section?: string }) {
   return (
     <div className="landing" ref={page}>
       <section className="hero">
-        <div className="hero-photo">
+        <div className="hatch" aria-hidden="true" />
+        <div className="hero-copy">
+          <h1>
+            <span className="line">Umrah money</span>{" "}
+            <span className="line">in plain sight</span>
+          </h1>
+          <div className="hero-side">
+            <p>
+              Kloter keeps each group's money in its own vault. Pilgrims see
+              every payment before it is made, and can stop it together.
+            </p>
+            <div className="hero-actions">
+              <a className="button" href="#/app">
+                <Drum>Try it now</Drum>
+                <ArrowIcon direction="right" />
+              </a>
+              <a className="button ghost" href="#/how">
+                <Drum>See how it works</Drum>
+              </a>
+            </div>
+          </div>
+        </div>
+        <div className="hatch" aria-hidden="true" />
+        <div className="hero-stage">
+          <DotMatrix
+            src="/photos/medina-small.webp"
+            focus={[0.5, 0.55]}
+            range={[0.66, 0.97]}
+            every={9000}
+          />
+          <Window />
+        </div>
+      </section>
+
+      <section className="arrive">
+        <div className="arrive-photo">
           <img
             srcSet="/photos/kaaba-small.webp 1400w, /photos/kaaba.webp 3200w"
             sizes="100vw"
             src="/photos/kaaba.webp"
             width="3200"
             height="2400"
-            fetchPriority="high"
             alt="Pilgrims around the Kaaba in the Grand Mosque of Makkah"
           />
+          <DotMatrix range={[0.76, 0.16]} src="/photos/kaaba-small.webp" />
+          <p className="arrive-line">One day you will stand here.</p>
         </div>
-        <div className="opening">
-          <p className="opening-line">One day you will stand here.</p>
-          <p className="opening-note">
-            Until then, know exactly where your umrah money is.
-          </p>
-          <a className="button" href="#/app">
-            Try Kloter
-          </a>
-        </div>
-        <div className="hero-copy">
-          <h1>
-            <span className="line">
-              <span className="left">Umrah</span>{" "}
-              <img
-                srcSet="/photos/kaaba-small.webp 1400w, /photos/kaaba.webp 3200w"
-                sizes="100vw"
-                src="/photos/kaaba.webp"
-                width="1600"
-                height="1200"
-                alt=""
-              />{" "}
-              <span className="right">money</span>
-            </span>{" "}
-            <span className="line">in plain sight</span>
-          </h1>
-          <p>
-            Kloter keeps each group's money in its own vault. Pilgrims see every
-            payment before it is made, and can stop it together.
-          </p>
-          <div className="hero-actions">
-            <a className="button" href="#/app">
-              Try it now
-            </a>
-            <a className="arrow-link" href="#/how">
-              See how it works
-              <ArrowIcon direction="down" />
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <section className="figures" aria-label="How many people lose out">
-        <div className="figure">
+        <div className="arrive-slot" aria-hidden="true" />
+        <div className="losses">
           <h2>People pay for umrah months ahead. Some never leave.</h2>
           <p className="number">
             <span data-count="3550">3,550</span>
           </p>
           <p>people in Indonesia paid and did not depart</p>
-        </div>
-        <div className="figure second">
           <p className="number">
             Rp<span data-count="116.7">116.7</span> billion
           </p>
@@ -152,7 +226,8 @@ export function Landing({ section }: { section?: string }) {
       </section>
 
       <section className="try">
-        <div>
+        <CellField />
+        <div className="try-text">
           <h2>Would you let this payment through?</h2>
           <p>
             Five pilgrims have paid for their seats. The operator wants to pay a
@@ -163,104 +238,94 @@ export function Landing({ section }: { section?: string }) {
       </section>
 
       <section className="how" id="how">
-        <h2>Your group stays in charge until you travel</h2>
-        <ol>
-          {STEPS.map((step) => (
-            <li key={step.title}>
-              <div>
-                <h3>{step.title}</h3>
-                <p>{step.text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section className="costs">
-        <h2>Money goes where the group agreed</h2>
-        <ul className="track">
-          {COSTS.map((cost) => (
-            <li key={cost.photo}>
-              <div className="frame">
-                <img
-                  src={`/photos/${cost.photo}.webp`}
-                  alt=""
-                  loading="lazy"
-                  width="800"
-                  height="1067"
-                />
-              </div>
-              <h3>{cost.title}</h3>
-              <p>{cost.text}</p>
-            </li>
+        <h2>
+          Your group stays in charge until you travel.{" "}
+          <span>Money only goes where the group agreed.</span>
+        </h2>
+        <ul className="bento">
+          {CELLS.map((cell) => (
+            <BentoCell
+              key={cell.kind === "fact" ? cell.value : cell.title}
+              cell={cell}
+            />
           ))}
         </ul>
       </section>
 
       <section className="rules">
-        <h2>What the law leaves open</h2>
-        <p>
-          Indonesia already requires a separate bank account for umrah payments.{" "}
-          <a href={SOURCES.regulation} target="_blank" rel="noreferrer">
-            Regulation 38/2021
-            <ExternalIcon />
-          </a>{" "}
-          does not say how the money may leave it. Kloter shows what those rules
-          could look like.
-        </p>
-        <table>
-          <thead>
-            <tr>
-              <td />
-              <th scope="col">Regulation 38/2021</th>
-              <th scope="col">Kloter</th>
-            </tr>
-          </thead>
-          <tbody>
-            {RULES.map((rule) => (
-              <tr key={rule.question}>
-                <th scope="row">{rule.question}</th>
-                <td data-label="Regulation 38/2021">{rule.law}</td>
-                <td data-label="Kloter">{rule.kloter}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div className="rules-text">
+          <h2>What the law leaves open</h2>
+          <p>
+            Indonesia already requires a separate bank account for umrah
+            payments.{" "}
+            <a href={SOURCES.regulation} target="_blank" rel="noreferrer">
+              Regulation 38/2021
+              <ExternalIcon />
+            </a>{" "}
+            does not say how the money may leave it. Kloter shows what those
+            rules could look like.
+          </p>
+        </div>
+        <RuleCard side="law" />
+        <RuleCard side="kloter" />
       </section>
 
       <section className="closing">
-        <img
-          srcSet="/photos/medina-small.webp 1600w, /photos/medina.webp 3600w"
-          sizes="100vw"
-          src="/photos/medina.webp"
-          alt="The green dome and minarets of the Prophet's Mosque in Medina"
-          loading="lazy"
-          width="1600"
-          height="1067"
-        />
-        <div>
+        <div className="closing-text">
           <h2>Run a whole trip in two minutes</h2>
           <p>
             A practice account comes with test money. Start a group, pay for a
             seat, object to a payment and take your refund.
           </p>
           <a className="button" href="#/new">
-            Start a practice group
+            <Drum>Start a practice group</Drum>
+            <ArrowIcon direction="right" />
           </a>
         </div>
+        <DotMatrix
+          src="/photos/medina-small.webp"
+          range={[0.66, 0.97]}
+          focus={[0.5, 0.4]}
+          pitch={7}
+          every={8000}
+        />
       </section>
     </div>
   );
 }
 
-export function Credits() {
+export function Footer() {
   return (
-    <p>
-      Photos from Unsplash. Code on{" "}
-      <a href={SOURCES.code} target="_blank" rel="noreferrer">
-        GitHub
-      </a>
-      .
-    </p>
+    <footer>
+      <div className="foot">
+        <div>
+          <p className="foot-name">Kloter</p>
+          <p>
+            This is a test version. It has not been audited and the money is not
+            real. It does not replace the bank account that Indonesian
+            regulation PP 38/2021 requires.
+          </p>
+        </div>
+        <nav aria-label="Footer">
+          <a href="#/app">Groups</a>
+          <a href="#/new">Start a group</a>
+          <a href="#/how">How it works</a>
+        </nav>
+        <nav aria-label="Sources">
+          <a href={SOURCES.code} target="_blank" rel="noreferrer">
+            Code on GitHub
+          </a>
+          <a href={SOURCES.regulation} target="_blank" rel="noreferrer">
+            Regulation 38/2021
+          </a>
+          <a href="https://unsplash.com" target="_blank" rel="noreferrer">
+            Photos from Unsplash
+          </a>
+        </nav>
+      </div>
+      <button type="button" className="to-top" onClick={toTop}>
+        Back to top
+      </button>
+    </footer>
   );
 }

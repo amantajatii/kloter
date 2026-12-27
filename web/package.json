@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@creit.tech/stellar-wallets-kit": "2.8.0",
-    "@fontsource-variable/bricolage-grotesque": "6.0.0",
-    "@fontsource-variable/figtree": "6.0.0",
+    "@fontsource-variable/inter-tight": "6.0.0",
+    "@fontsource/fragment-mono": "6.0.0",
     "@gsap/react": "2.1.2",
     "@stellar/stellar-sdk": "17.5.0",
     "buffer": "6.0.3",

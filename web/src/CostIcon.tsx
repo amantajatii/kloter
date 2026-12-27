@@ -12,11 +12,15 @@ const PATHS = [
 ];
 export const FEE_ICON = 7;
 
-export function CostIcon({ category }: { category: number }) {
+export function CostIcon({ category }: { category: number | "vote" }) {
   return (
     <svg className="cost-icon" viewBox="0 0 24 24" aria-hidden="true">
       <path
-        d={PATHS[category]}
+        d={
+          category === "vote"
+            ? "M4 12H2v9h20v-9h-2M6 15V3h12v12M4 15h16M9 9l2 2 4-4"
+            : PATHS[category]
+        }
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"

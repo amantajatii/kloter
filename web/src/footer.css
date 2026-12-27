@@ -1,0 +1,68 @@
+/* Footer */
+footer {
+  padding-bottom: 88px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.foot > * {
+  padding: 48px clamp(20px, 4vw, 56px);
+}
+.foot > :first-child {
+  padding-left: 0;
+}
+.foot > * + * {
+  border-left: 1px dashed var(--rule);
+}
+.foot > div > p + p {
+  max-width: 56ch;
+  text-wrap: pretty;
+}
+.foot-name {
+  margin-bottom: 10px;
+  color: var(--ink);
+  font:
+    500 2rem/1 "Inter Tight Variable",
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.foot a {
+  display: block;
+  padding: 7px 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.foot a:hover {
+  text-decoration: underline;
+}
+.to-top {
+  display: block;
+  margin: 0 auto;
+  background: transparent;
+  color: var(--muted);
+}
+.to-top:hover {
+  color: var(--ink);
+}
+@media (max-width: 860px) {
+  .foot {
+    grid-template-columns: 1fr 1fr;
+  }
+  .foot > * {
+    padding: 28px 0;
+  }
+  .foot > :first-child {
+    grid-column: 1 / -1;
+    border-bottom: 1px dashed var(--rule);
+  }
+  .foot > :last-child {
+    padding-left: 24px;
+  }
+  .foot > nav:nth-child(2) {
+    border: 0;
+  }
+}

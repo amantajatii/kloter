@@ -2,7 +2,7 @@ import { Buffer } from "buffer";
 import { createRoot } from "react-dom/client";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Home } from "./Home";
-import { Credits, Landing } from "./Landing";
+import { Footer, Landing } from "./Landing";
 import { New } from "./New";
 import { VaultPage } from "./Vault";
 import { explorer, submit } from "./chain";
@@ -11,10 +11,14 @@ import { openPractice, savedPractice, signPractice } from "./practice";
 import { SignIn, type SignInHandle } from "./SignIn";
 import { usePageMotion } from "./motion";
 import { short, type Call, type Session } from "./shared";
-import "@fontsource-variable/bricolage-grotesque";
-import "@fontsource-variable/figtree";
+import "@fontsource-variable/inter-tight";
+import "@fontsource/fragment-mono";
 import "./style.css";
+import "./group.css";
+import "./wizard.css";
+import "./footer.css";
 import "./landing.css";
+import "./window.css";
 
 Object.assign(globalThis, { Buffer });
 
@@ -194,14 +198,7 @@ function App() {
           )}
         </Boundary>
       </main>
-      <footer>
-        <p>
-          This is a test version. It has not been audited and the money is not
-          real. It does not replace the bank account that Indonesian regulation
-          PP 38/2021 requires.
-        </p>
-        <Credits />
-      </footer>
+      <Footer />
       <SignIn handle={dialog} signIn={choose} />
       <div
         className="toasts"

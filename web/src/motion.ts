@@ -8,7 +8,6 @@ import Lenis from "lenis";
 gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
 
 const MOTION_OK = "(prefers-reduced-motion: no-preference)";
-const WIDE = "(min-width: 861px)";
 
 let scroller: Lenis | null = null;
 
@@ -33,117 +32,130 @@ function smoothScroll() {
   };
 }
 
-/** The photo fills the screen, then shrinks into its place in the headline. */
-function hero(root: HTMLElement) {
-  const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
-  const stage = find(".hero");
-  const photo = find(".hero-photo");
-  const pill = find(".hero h1 img");
-  const header = document.querySelector<HTMLElement>("header")!;
-  const line = SplitText.create(".opening-line", {
-    type: "words",
-    mask: "words",
-  });
-  const box = () => {
-    const to = pill.getBoundingClientRect();
-    const origin = stage.getBoundingClientRect();
-    return {
-      x: to.left - origin.left,
-      y: to.top - origin.top,
-      w: to.width,
-      h: to.height,
-    };
-  };
+export function toTop() {
+  if (scroller) scroller.scrollTo(0, { duration: 1.6 });
+  else window.scrollTo(0, 0);
+}
 
+/** Rules draw themselves, then the words rise, then the window. */
+function hero() {
   gsap
     .timeline({ defaults: { ease: "expo.out" } })
-    .from(".hero-photo img", { scale: 1.35, duration: 2.4 })
-    .from(line.words, { yPercent: 115, stagger: 0.07, duration: 1.3 }, 0.25)
+    .from(".hatch", {
+      clipPath: "inset(-8px 101% -8px -8px)",
+      duration: 1.2,
+      stagger: 0.12,
+    })
+    .from(".hero .line", { yPercent: 105, stagger: 0.09, duration: 1 }, 0.15)
     .from(
-      ".opening-note, .opening .button",
-      { y: 26, autoAlpha: 0, stagger: 0.12, duration: 1 },
-      0.85,
+      ".hero-side > *",
+      { y: 24, autoAlpha: 0, stagger: 0.09, duration: 0.8 },
+      0.4,
+    )
+    .from(".window", { y: 90, autoAlpha: 0, duration: 1.2 }, 0.5)
+    .from(".hero-stage .dots", { autoAlpha: 0, duration: 1.4 }, 0.8)
+    .from(
+      ".sheet-columns .sheet-fill",
+      { scaleY: 0, transformOrigin: "50% 100%", stagger: 0.09, duration: 1 },
+      0.9,
+    )
+    .from(".sheet-rows p", { y: 14, autoAlpha: 0, stagger: 0.08 }, 1.2)
+    .add(
+      gsap.utils
+        .toArray<HTMLElement>(".sheet [data-count]")
+        .map((node) => count(node)),
+      0.8,
     );
+  gsap.to(".window", {
+    yPercent: -9,
+    ease: "none",
+    scrollTrigger: {
+      trigger: ".hero-stage",
+      start: "top 60%",
+      end: "bottom top",
+      scrub: 0.5,
+    },
+  });
+}
 
-  gsap.set(pill, { opacity: 0 });
+/** Dots fill the screen, clear into the photo, and it shrinks into place. */
+function arrive(root: HTMLElement) {
+  const stage = root.querySelector<HTMLElement>(".arrive")!;
+  const slot = root.querySelector<HTMLElement>(".arrive-slot")!;
+  const line = SplitText.create(".arrive-line", {
+    type: "words",
+    mask: "words",
+    wordsClass: "rise",
+  });
+  const counters = gsap.utils.toArray<HTMLElement>(".losses [data-count]");
+  // Beside the photo the words can start early; below it they must wait.
+  const textAt = matchMedia("(min-width: 861px)").matches ? 1.4 : 1.62;
   gsap
     .timeline({
       defaults: { ease: "none" },
       scrollTrigger: {
         trigger: stage,
         start: "top top",
-        end: "+=150%",
+        end: "+=190%",
         pin: true,
         scrub: 0.4,
         invalidateOnRefresh: true,
-        onUpdate: ({ progress }) =>
-          header.classList.toggle("on-photo", progress < 0.3),
-        onLeave: () => header.classList.remove("on-photo"),
-        onRefresh: ({ progress }) =>
-          header.classList.toggle("on-photo", progress < 0.3),
       },
     })
-    .to(".opening", { yPercent: -45, autoAlpha: 0, duration: 0.28 }, 0)
-    .fromTo(photo, { "--shade": 1 }, { "--shade": 0, duration: 0.45 }, 0.05)
     .fromTo(
-      photo,
+      ".arrive-photo img",
+      { opacity: 0, scale: 1.12 },
+      { opacity: 1, scale: 1, duration: 0.5 },
+      0,
+    )
+    .to(".arrive-photo .dots", { opacity: 0, duration: 0.35 }, 0.2)
+    .from(line.words, { yPercent: 135, stagger: 0.05, duration: 0.25 }, 0.1)
+    .to(".arrive-line", { autoAlpha: 0, duration: 0.15 }, 0.75)
+    .to(".arrive-photo", { "--shade": 0, duration: 0.35 }, 0.88)
+    .fromTo(
+      ".arrive-photo",
       {
         x: 0,
         y: 0,
-        width: () => stage.offsetWidth,
-        height: () => stage.offsetHeight,
-        borderRadius: 0,
+        width: () => stage.clientWidth,
+        height: () => innerHeight,
       },
       {
-        x: () => box().x,
-        y: () => box().y,
-        width: () => box().w,
-        height: () => box().h,
-        borderRadius: () => box().h / 2,
-        duration: 1,
-        ease: "power3.inOut",
+        x: () => slot.offsetLeft,
+        y: () => slot.offsetTop,
+        width: () => slot.offsetWidth,
+        height: () => slot.offsetHeight,
+        duration: 0.7,
+        ease: "power2.inOut",
       },
-      0.05,
+      0.92,
     )
     .from(
-      ".hero h1 .left",
-      { x: () => -innerWidth * 0.42, duration: 0.8, ease: "power3.out" },
-      0.3,
+      ".losses > *",
+      { y: 60, autoAlpha: 0, stagger: 0.05, duration: 0.35 },
+      textAt,
     )
-    .from(
-      ".hero h1 .right",
-      { x: () => innerWidth * 0.42, duration: 0.8, ease: "power3.out" },
-      0.3,
+    .add(
+      counters.map((node) => count(node, 0.5)),
+      textAt,
     )
-    .from(
-      ".hero h1 .line:last-child",
-      { yPercent: 90, autoAlpha: 0, duration: 0.55, ease: "power3.out" },
-      0.6,
-    )
-    .from(
-      ".hero-copy > p, .hero-actions",
-      { y: 50, autoAlpha: 0, stagger: 0.08, duration: 0.4, ease: "power3.out" },
-      0.75,
-    )
-    .set(pill, { opacity: 1 }, 1.06)
-    .set(photo, { autoAlpha: 0 }, 1.07)
-    .to({}, { duration: 0.22 });
+    .to({}, { duration: 0.3 });
 }
 
 /** Tucks the header away while reading on, and brings it back on the way up. */
 function headerTuck() {
   const header = document.querySelector<HTMLElement>("header")!;
   ScrollTrigger.create({
-    start: () => innerHeight * 1.7,
+    start: () => innerHeight * 0.4,
     end: "max",
     onUpdate: ({ direction }) =>
       header.classList.toggle("tucked", direction === 1),
     onLeaveBack: () => header.classList.remove("tucked"),
   });
-  return () => header.classList.remove("tucked", "on-photo");
+  return () => header.classList.remove("tucked");
 }
 
-function count(node: HTMLElement) {
+function count(node: HTMLElement, duration = 1) {
   const final = node.textContent ?? "";
   const decimals = final.split(".")[1]?.length ?? 0;
   const counter = { value: 0 };
@@ -157,7 +169,7 @@ function count(node: HTMLElement) {
     { value: 0 },
     {
       value: Number(node.dataset.count),
-      duration: 1,
+      duration,
       ease: "power2.out",
       onUpdate: () => {
         node.textContent = format(counter.value);
@@ -166,85 +178,22 @@ function count(node: HTMLElement) {
   );
 }
 
-/** One number per screen; the second rises over the first as a dome. */
-function figures(root: HTMLElement) {
-  const [first, second] = root.querySelectorAll<HTMLElement>("[data-count]");
-  gsap.set(".figure.second", { clipPath: "ellipse(70% 0% at 50% 100%)" });
-  gsap.fromTo(
-    ".figures",
-    { "--dome": 0.2 },
-    {
-      "--dome": 1,
-      ease: "none",
-      scrollTrigger: {
-        trigger: ".figures",
-        start: "top bottom",
-        end: "top 40%",
-        scrub: true,
-      },
-    },
-  );
-  gsap
-    .timeline({
-      scrollTrigger: {
-        trigger: ".figures",
-        start: "top 70%",
-        end: "top top",
-        scrub: 0.4,
-      },
-    })
-    .add(count(first));
-  gsap
-    .timeline({
-      defaults: { ease: "none" },
-      scrollTrigger: {
-        trigger: ".figures",
-        start: "top top",
-        end: "+=150%",
-        pin: true,
-        scrub: 0.5,
-      },
-    })
-    .to(
-      ".figure:first-child",
-      { scale: 0.82, yPercent: -12, duration: 1 },
-      0.15,
-    )
-    .to(
-      ".figure.second",
-      {
-        clipPath: "ellipse(150% 150% at 50% 100%)",
-        duration: 1,
-        ease: "power1.in",
-      },
-      0.15,
-    )
-    .from(
-      ".figure.second .number",
-      { yPercent: 60, scale: 0.7, duration: 0.9 },
-      0.3,
-    )
-    .add(count(second), 0.35)
-    .to({}, { duration: 0.35 });
-}
-
 function headings(root: HTMLElement) {
   root
     .querySelectorAll<HTMLElement>(
-      ".try h2, .how h2, .costs h2, .rules h2, .closing h2",
+      ".try h2, .how h2, .rules h2, .closing h2, .step h3",
     )
     .forEach((heading) => {
       SplitText.create(heading, {
         type: "lines",
         mask: "lines",
+        linesClass: "rise",
         autoSplit: true,
         onSplit: (split) =>
           gsap.from(split.lines, {
-            yPercent: 110,
-            rotation: 3,
-            transformOrigin: "0% 100%",
-            stagger: 0.1,
-            duration: 1.1,
+            yPercent: 135,
+            stagger: 0.08,
+            duration: 0.9,
             ease: "expo.out",
             scrollTrigger: { trigger: heading, start: "top 88%", once: true },
           }),
@@ -252,11 +201,9 @@ function headings(root: HTMLElement) {
     });
 }
 
-function sections(root: HTMLElement, wide: boolean) {
+function sections() {
   gsap.from(".review", {
-    y: 160,
-    rotation: wide ? 8 : 0,
-    transformOrigin: "100% 100%",
+    y: 120,
     ease: "none",
     scrollTrigger: {
       trigger: ".try",
@@ -265,95 +212,52 @@ function sections(root: HTMLElement, wide: boolean) {
       scrub: 0.6,
     },
   });
-
-  // Each step settles back as the next one slides over it.
-  const cards = gsap.utils.toArray<HTMLElement>(".how li");
-  cards.slice(0, -1).forEach((card, i) => {
-    gsap.to(card.firstElementChild, {
-      scale: 0.9 + i * 0.03,
-      rotation: i % 2 ? 1.2 : -1.2,
-      ease: "none",
-      scrollTrigger: {
-        trigger: cards[i + 1],
-        start: "top bottom",
-        end: "top 18%",
-        scrub: true,
-      },
+  gsap.utils.toArray<HTMLElement>(".bento li").forEach((cell) => {
+    gsap.from(cell, {
+      clipPath: "inset(0 0 100% 0)",
+      duration: 1.1,
+      ease: "expo.out",
+      scrollTrigger: { trigger: cell, start: "top 88%", once: true },
     });
   });
-
-  if (wide) {
-    const track = root.querySelector<HTMLElement>(".track")!;
-    const distance = () => track.scrollWidth - innerWidth;
-    const slide = gsap.to(track, {
-      x: () => -distance(),
-      ease: "none",
-      scrollTrigger: {
-        trigger: ".costs",
-        start: "top top",
-        end: () => "+=" + distance() * 1.25,
-        pin: true,
-        scrub: 0.6,
-        invalidateOnRefresh: true,
-      },
-    });
-    gsap.utils.toArray<HTMLElement>(".track img").forEach((photo) => {
-      gsap.fromTo(
-        photo,
-        { xPercent: -9 },
-        {
-          xPercent: 9,
-          ease: "none",
-          scrollTrigger: {
-            trigger: photo.parentElement,
-            containerAnimation: slide,
-            start: "left right",
-            end: "right left",
-            scrub: true,
-          },
-        },
-      );
-    });
-  }
-
-  gsap.from(".rules tbody tr", {
-    y: 50,
-    autoAlpha: 0,
-    stagger: 0.12,
-    duration: 0.9,
-    ease: "expo.out",
-    scrollTrigger: { trigger: ".rules table", start: "top 80%", once: true },
+  gsap.from(".rule-card.kloter", {
+    clipPath: "inset(0 0 0 100%)",
+    ease: "none",
+    scrollTrigger: {
+      trigger: ".rule-card.kloter",
+      start: "top 90%",
+      end: "top 40%",
+      scrub: 0.5,
+    },
   });
-  gsap
-    .timeline({
-      defaults: { ease: "none" },
-      scrollTrigger: {
-        trigger: ".closing",
-        start: "top bottom",
-        end: "top 12%",
-        scrub: true,
-      },
-    })
-    .from(".closing", { clipPath: "inset(18% 22% 0% 22% round 120px)" })
-    .from(".closing img", { scale: 1.45 }, 0);
+  gsap.from(".closing .dots", {
+    yPercent: 22,
+    ease: "none",
+    scrollTrigger: {
+      trigger: ".closing",
+      start: "top bottom",
+      end: "bottom bottom",
+      scrub: 0.5,
+    },
+  });
 }
 
 export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
   useGSAP(
     () => {
       const media = gsap.matchMedia();
-      media.add({ motion: MOTION_OK, wide: WIDE }, ({ conditions }) => {
+      media.add(MOTION_OK, () => {
         const root = scope.current;
-        if (!root || !conditions?.motion) return;
+        if (!root) return;
         root.classList.add("moving");
         const finals = [
           ...root.querySelectorAll<HTMLElement>("[data-count]"),
         ].map((node) => [node, node.textContent] as const);
         // Created in page order, so pinned sections push later ones correctly.
         const stopSmooth = smoothScroll();
-        hero(root);
-        figures(root);
-        sections(root, !!conditions.wide);
+        hero();
+        arrive(root);
+        sections();
         headings(root);
         const showHeader = headerTuck();
         return () => {
@@ -364,6 +268,7 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
         };
       });
       void document.fonts.ready.then(() => {
+        if (!scope.current) return;
         ScrollTrigger.sort();
         ScrollTrigger.refresh();
       });
@@ -397,10 +302,10 @@ export function useVerdictMotion(
           )
           .fromTo(
             "li button",
-            { backgroundColor: "#a5321f", color: "#ffffff" },
+            { backgroundColor: "#d92d43", color: "#ffffff" },
             {
-              backgroundColor: "#dff7e6",
-              color: "#1f2420",
+              backgroundColor: "#2a1a12",
+              color: "#ffffff",
               duration: 0.3,
               stagger: 0.09,
               clearProps: "backgroundColor,color",

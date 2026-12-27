@@ -1,3 +1,4 @@
+import { FlowGradient } from "./FlowGradient";
 import { useRef, useState, type CSSProperties } from "react";
 import { StrKey } from "@stellar/stellar-sdk";
 import { encode, factory, token } from "./chain";
@@ -71,6 +72,7 @@ export function New({ account, busy, run, signIn }: Session) {
       }}
     >
       <aside className="rail">
+        <FlowGradient />
         <div className="rail-head">
           <h1 ref={heading} tabIndex={-1}>
             {title}
