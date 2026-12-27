@@ -87,7 +87,9 @@ function Deposit({ v, account, busy, run, signIn, typed, type }: Props) {
         })}
       </div>
       <button className="primary" disabled={busy || !valid}>
-        {valid ? (
+        {busy ? (
+          "Please wait…"
+        ) : valid ? (
           <>
             Deposit {money(n, d)} <bdi>{symbol}</bdi>
           </>

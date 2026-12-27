@@ -10,6 +10,9 @@ gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText);
 
 const MOTION_OK = "(prefers-reduced-motion: no-preference)";
 
+/** Furthest the hero layers move with the mouse, in pixels. */
+const DRIFT = { photo: 22, window: 9 };
+
 let scroller: Lenis | null = null;
 
 export function glideTo(target: HTMLElement) {
@@ -68,16 +71,46 @@ function hero() {
       0.8,
     );
   void curtainRaised().then(() => entrance.play());
-  gsap.to(".window", {
-    yPercent: -9,
-    ease: "none",
-    scrollTrigger: {
-      trigger: ".hero-stage",
-      start: "top 60%",
-      end: "bottom top",
-      scrub: 0.5,
-    },
-  });
+  depth();
+  return followPointer();
+}
+
+/** The photo hangs back, the words lag a little and the window comes forward. */
+function depth() {
+  gsap
+    .timeline({
+      defaults: { ease: "none" },
+      scrollTrigger: {
+        trigger: ".hero",
+        start: "top top",
+        end: "bottom top",
+        scrub: 0.5,
+      },
+    })
+    .to(".hero-stage .dots", { yPercent: 26 }, 0)
+    .to(".hero h1", { y: 110 }, 0)
+    .to(".hero-side", { y: 60 }, 0)
+    .to(".window", { yPercent: -6 }, 0);
+}
+
+/** With a mouse, the photo and the window drift apart in opposite directions. */
+function followPointer() {
+  if (!matchMedia("(hover: hover) and (pointer: fine)").matches)
+    return () => {};
+  const ease = { duration: 0.9, ease: "power3.out" };
+  const photoX = gsap.quickTo(".hero-stage .dots", "x", ease);
+  const photoY = gsap.quickTo(".hero-stage .dots", "y", ease);
+  const windowX = gsap.quickTo(".window", "x", ease);
+  const follow = ({ clientX, clientY }: PointerEvent) => {
+    if (scrollY > innerHeight * 1.5) return;
+    const x = clientX / innerWidth - 0.5;
+    const y = clientY / innerHeight - 0.5;
+    photoX(x * -2 * DRIFT.photo);
+    photoY(y * -2 * DRIFT.photo);
+    windowX(x * 2 * DRIFT.window);
+  };
+  addEventListener("pointermove", follow, { passive: true });
+  return () => removeEventListener("pointermove", follow);
 }
 
 /** Dots fill the screen, clear into the photo, and it shrinks into place. */
@@ -257,13 +290,14 @@ export function useLandingMotion(scope: RefObject<HTMLElement | null>) {
         ].map((node) => [node, node.textContent] as const);
         // Created in page order, so pinned sections push later ones correctly.
         const stopSmooth = smoothScroll();
-        hero();
+        const stopFollowing = hero();
         arrive(root);
         sections();
         headings(root);
         const showHeader = headerTuck();
         return () => {
           stopSmooth();
+          stopFollowing();
           showHeader();
           root.classList.remove("moving");
           finals.forEach(([node, text]) => (node.textContent = text));

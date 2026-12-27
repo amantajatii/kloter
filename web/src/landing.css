@@ -98,6 +98,9 @@ main.wide {
   padding: clamp(36px, 5vw, 72px) clamp(12px, 9vw, 150px) 0;
 }
 .hero-stage .dots {
+  inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
   mask: linear-gradient(transparent, #000 26%);
 }
 

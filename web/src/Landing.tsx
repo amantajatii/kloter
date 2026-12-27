@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { CostIcon, FEE_ICON } from "./CostIcon";
 import { Drum } from "./Drum";
 import { LetterField } from "./LetterField";
+import { LOGO } from "./logo";
 import { glideTo, toTop, useLandingMotion } from "./motion";
 import { PhotoDots } from "./PhotoDots";
 import { Review } from "./Review";
@@ -293,22 +294,25 @@ export function Landing({ section }: { section?: string }) {
 
 export function Footer() {
   return (
-    <footer>
+    <footer className="site-footer">
       <div className="foot">
-        <div>
-          <p className="foot-name">Kloter</p>
-          <p>
-            This is a test version. It has not been audited and the money is not
-            real. It does not replace the bank account that Indonesian
-            regulation PP 38/2021 requires.
-          </p>
+        <div className="foot-about">
+          <a href="#/" className="brand">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d={LOGO} fill="currentColor" />
+            </svg>
+            Kloter
+          </a>
+          <p>Umrah group money that pilgrims can check and stop.</p>
         </div>
-        <nav aria-label="Footer">
+        <nav aria-labelledby="foot-app">
+          <h2 id="foot-app">App</h2>
           <a href="#/app">Groups</a>
           <a href="#/new">Start a group</a>
           <a href="#/how">How it works</a>
         </nav>
-        <nav aria-label="Sources">
+        <nav aria-labelledby="foot-sources">
+          <h2 id="foot-sources">Sources</h2>
           <a href={SOURCES.code} target="_blank" rel="noreferrer">
             Code on GitHub
           </a>
@@ -320,9 +324,17 @@ export function Footer() {
           </a>
         </nav>
       </div>
-      <button type="button" className="to-top" onClick={toTop}>
-        Back to top
-      </button>
+      <div className="foot-end">
+        <p>
+          This is a test version. It has not been audited and the money is not
+          real. It does not replace the bank account that Indonesian regulation
+          PP 38/2021 requires.
+        </p>
+        <button type="button" className="to-top" onClick={toTop}>
+          Back to top
+          <ArrowIcon direction="up" />
+        </button>
+      </div>
     </footer>
   );
 }

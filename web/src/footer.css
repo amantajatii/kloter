@@ -1,6 +1,5 @@
 /* Footer */
-footer {
-  padding-bottom: 88px;
+.site-footer {
   border-top: 1px solid var(--rule);
   color: var(--muted);
   font-size: 0.9375rem;
@@ -8,61 +7,68 @@ footer {
 .foot {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 40px clamp(48px, 8vw, 120px);
+  padding: 56px 0;
 }
-.foot > * {
-  padding: 48px clamp(20px, 4vw, 56px);
+.foot-about p {
+  max-width: 32ch;
+  margin-top: 14px;
 }
-.foot > :first-child {
-  padding-left: 0;
+.foot h2 {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font: 400 0.9375rem/1.5 var(--body);
+  letter-spacing: 0;
 }
-.foot > * + * {
-  border-left: 1px dashed var(--rule);
-}
-.foot > div > p + p {
-  max-width: 56ch;
-  text-wrap: pretty;
-}
-.foot-name {
-  margin-bottom: 10px;
-  color: var(--ink);
-  font:
-    500 2rem/1 "Inter Tight Variable",
-    sans-serif;
-  letter-spacing: -0.02em;
-}
-.foot a {
+.foot nav a {
   display: block;
   padding: 7px 0;
   color: var(--ink);
   text-decoration: none;
 }
-.foot a:hover {
+.foot nav a:hover {
   text-decoration: underline;
 }
+.foot-end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px 48px;
+  padding: 20px 0 28px;
+  border-top: 1px solid var(--rule);
+  font-size: 0.875rem;
+}
+.foot-end p {
+  max-width: 75ch;
+}
 .to-top {
-  display: block;
-  margin: 0 auto;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink);
+}
+.to-top svg {
+  display: block;
+  width: 16px;
 }
 .to-top:hover {
-  color: var(--ink);
+  text-decoration: underline;
 }
 @media (max-width: 860px) {
   .foot {
     grid-template-columns: 1fr 1fr;
+    gap: 32px 24px;
+    padding: 40px 0;
   }
-  .foot > * {
-    padding: 28px 0;
-  }
-  .foot > :first-child {
+  .foot-about {
     grid-column: 1 / -1;
-    border-bottom: 1px dashed var(--rule);
   }
-  .foot > :last-child {
-    padding-left: 24px;
-  }
-  .foot > nav:nth-child(2) {
-    border: 0;
+  .foot-end {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
   }
 }

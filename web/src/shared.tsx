@@ -71,14 +71,17 @@ export function ExternalIcon() {
   );
 }
 
-export function ArrowIcon({ direction }: { direction: "down" | "right" }) {
+const ARROWS = {
+  down: "M8 3v10M4 9l4 4 4-4",
+  right: "M3 8h10M9 4l4 4-4 4",
+  up: "M8 13V3M4 7l4-4 4 4",
+};
+export function ArrowIcon({ direction }: { direction: keyof typeof ARROWS }) {
   return (
     <span className="arrow" aria-hidden="true">
       <svg viewBox="0 0 16 16">
         <path
-          d={
-            direction === "down" ? "M8 3v10M4 9l4 4 4-4" : "M3 8h10M9 4l4 4-4 4"
-          }
+          d={ARROWS[direction]}
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"

@@ -263,6 +263,9 @@ function Rules({ v }: { v: Vault }) {
       <a href={explorer + "contract/" + v.id} target="_blank" rel="noreferrer">
         See every transaction
       </a>
+      <p className="help">
+        A new group can take a minute to show up in the explorer.
+      </p>
       <details>
         <summary>Check every address yourself</summary>
         <dl className="facts">
