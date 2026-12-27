@@ -110,7 +110,7 @@ fieldset {
   border: 0;
   min-width: 0;
 }
-header nav,
+.site-header nav,
 main,
 .foot {
   width: min(1480px, 100% - clamp(40px, 8vw, 128px));

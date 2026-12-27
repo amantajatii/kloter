@@ -43,14 +43,14 @@ main.wide {
 }
 
 /* Header over the landing page */
-header.over {
+.site-header.over {
   position: fixed;
   inset: 0 0 auto;
   z-index: 5;
   background: var(--night);
   transition: translate 420ms cubic-bezier(0.16, 1, 0.3, 1);
 }
-header.over.tucked:not(:focus-within) {
+.site-header.over.tucked:not(:focus-within) {
   translate: 0 -100%;
 }
 

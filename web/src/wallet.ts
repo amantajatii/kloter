@@ -1,4 +1,7 @@
-import { Networks } from "@creit.tech/stellar-wallets-kit/types";
+import {
+  Networks,
+  type SwkAppTheme,
+} from "@creit.tech/stellar-wallets-kit/types";
 import { StellarWalletsKit as Kit } from "@creit.tech/stellar-wallets-kit/sdk";
 import { VarialModule } from "@creit.tech/stellar-wallets-kit/modules/varial";
 import { network } from "./chain";
@@ -8,6 +11,28 @@ Kit.init({
   modules: [new VarialModule()],
   network: Object.values(Networks).find((value) => value === network),
 });
+
+/** The site's own colours, so the wallet list follows dark and light mode. */
+const THEME: SwkAppTheme = {
+  background: "var(--raised)",
+  "background-secondary": "var(--raised)",
+  "foreground-strong": "var(--ink)",
+  foreground: "var(--ink)",
+  "foreground-secondary": "var(--muted)",
+  primary: "#ff6215",
+  "primary-foreground": "#08090b",
+  transparent: "transparent",
+  lighter: "var(--raised)",
+  light: "var(--lift)",
+  "light-gray": "var(--muted)",
+  gray: "var(--muted)",
+  danger: "var(--danger)",
+  border: "var(--rule)",
+  shadow: "none",
+  "border-radius": "0",
+  "font-family": "var(--body)",
+};
+Kit.setTheme(THEME);
 
 async function requireNetwork(): Promise<void> {
   if ((await Kit.getNetwork()).networkPassphrase !== network)

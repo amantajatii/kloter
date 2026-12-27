@@ -155,7 +155,9 @@ export function Header({
   signOut: (remove?: boolean) => void;
 }) {
   return (
-    <header className={place === "landing" ? "over" : ""}>
+    <header
+      className={place === "landing" ? "site-header over" : "site-header"}
+    >
       <nav aria-label="Main">
         <a href="#/" className="brand">
           <svg viewBox="0 0 32 32" aria-hidden="true">

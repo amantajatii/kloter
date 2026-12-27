@@ -1,8 +1,8 @@
-header {
+.site-header {
   border-bottom: 1px solid var(--rule);
   background: var(--night);
 }
-header nav {
+.site-header nav {
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 28px;
@@ -179,7 +179,7 @@ header nav {
   .account {
     position: static;
   }
-  header nav {
+  .site-header nav {
     position: relative;
     gap: 0;
   }
