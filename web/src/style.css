@@ -527,10 +527,24 @@ legend {
   background: var(--danger-soft);
   color: var(--ink);
 }
-.skeleton {
-  height: 56px;
-  margin: 12px 0;
-  background: var(--panel);
+.loader {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  min-height: 46svh;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  animation: appear 240ms 160ms ease-out both;
+}
+.loader canvas {
+  width: 84px;
+  height: 84px;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 .toasts {
   position: fixed;

@@ -1,4 +1,5 @@
 import { Buffer } from "buffer";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Header, type Account } from "./Header";
@@ -15,6 +16,7 @@ import {
   signPractice,
 } from "./practice";
 import { SignIn, type SignInHandle } from "./SignIn";
+import { throughTiles } from "./tiles";
 import { usePageMotion } from "./motion";
 import { type Call, type Session } from "./shared";
 import "@fontsource-variable/inter-tight";
@@ -45,6 +47,8 @@ class Boundary extends Component<{ children: ReactNode }> {
   }
 }
 
+const IN_APP = /^#\/(app|new|vault\/)/;
+
 type Toast = { tone: "busy" | "done" | "error"; text: string; hash?: string };
 
 function restore(): Account | null {
@@ -59,6 +63,7 @@ function App() {
   const [revision, refresh] = useState(0);
   const dialog = useRef<SignInHandle>(null);
   const busy = toast?.tone === "busy";
+  const onLanding = !IN_APP.test(route);
 
   useEffect(() => {
     const update = () => {
@@ -68,6 +73,27 @@ function App() {
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
+
+  useEffect(() => {
+    if (!onLanding) return;
+    /** Walking from the landing page into the app is the one staged change. */
+    const enter = (e: MouseEvent) => {
+      const link = (e.target as Element).closest<HTMLAnchorElement>("a");
+      const href = link?.getAttribute("href") ?? "";
+      const plain = !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+      if (e.button !== 0 || !plain || !IN_APP.test(href)) return;
+      e.preventDefault();
+      const { x, y } =
+        e.detail === 0 ? { x: innerWidth / 2, y: innerHeight / 2 } : e;
+      throughTiles({ x, y }, () => {
+        flushSync(() => navigate(href));
+        location.hash = href;
+        window.scrollTo(0, 0);
+      });
+    };
+    document.addEventListener("click", enter);
+    return () => document.removeEventListener("click", enter);
+  }, [onLanding]);
 
   useEffect(() => {
     if (toast?.tone !== "done") return;
@@ -158,7 +184,6 @@ function App() {
   };
 
   const main = useRef<HTMLElement>(null);
-  const onLanding = !/^#\/(app|new|vault\/)/.test(route);
   usePageMotion(main, onLanding ? "" : route);
   return (
     <>

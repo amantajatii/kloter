@@ -11,18 +11,12 @@ import {
   remaining,
   when,
 } from "./domain";
+import { DotLoader } from "./DotLoader";
 import { useBarMotion } from "./motion";
 import { NextStep } from "./NextStep";
 import { Badge, SplitBar, TestMode } from "./parts";
 import { Payments } from "./Payments";
-import {
-  Address,
-  ReadError,
-  Skeleton,
-  useClock,
-  useRead,
-  type Session,
-} from "./shared";
+import { Address, ReadError, useClock, useRead, type Session } from "./shared";
 
 /** Deadline and refund rule, before anyone is asked for money. */
 function KeyFacts({ v, t }: { v: Vault; t: bigint }) {
@@ -322,7 +316,7 @@ export function VaultPage(props: Session & { id: string }) {
     return error ? (
       <ReadError message={error} retry={retry} />
     ) : (
-      <Skeleton rows={5} />
+      <DotLoader label="Reading this group from Stellar" />
     );
   const { s, c } = v;
   const waiting = v.payments.some((p) => p.status === 0);

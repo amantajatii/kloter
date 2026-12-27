@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { xdr } from "@stellar/stellar-sdk";
 import { now } from "./domain";
 import { fresh, server, testXlm, explorer } from "./chain";
@@ -210,17 +210,6 @@ export function ReadError({
       <button type="button" className="quiet" onClick={retry}>
         Try again
       </button>
-    </div>
-  );
-}
-
-export function Skeleton({ rows }: { rows: number }): ReactNode {
-  return (
-    <div role="status">
-      <span className="sr">Loading</span>
-      {Array.from({ length: rows }, (_, i) => (
-        <div className="skeleton" key={i} />
-      ))}
     </div>
   );
 }

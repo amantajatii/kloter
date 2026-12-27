@@ -10,7 +10,8 @@ import {
 import { breakdown, duration, money, canJoin } from "./domain";
 import { Badge, TestMode } from "./parts";
 import { useBarMotion } from "./motion";
-import { ReadError, Skeleton, useClock, useRead, type Session } from "./shared";
+import { DotLoader } from "./DotLoader";
+import { ReadError, useClock, useRead, type Session } from "./shared";
 
 const PAGE_SIZE = 12;
 
@@ -168,7 +169,7 @@ export function Home({ account, revision }: Session) {
         </a>
       </div>
       {error && <ReadError message={error} retry={retry} />}
-      {!data && !error && <Skeleton rows={4} />}
+      {!data && !error && <DotLoader label="Reading the groups from Stellar" />}
       {data?.incomplete && !error && (
         <ReadError
           message="Some groups or seat details could not be loaded."
