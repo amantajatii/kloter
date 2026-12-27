@@ -3,16 +3,16 @@ use soroban_sdk::{
     testutils::{Address as _, Ledger},
     token, vec, String,
 };
-struct Trip {
-    e: Env,
-    v: VaultClient<'static>,
-    c: Config,
-    people: [Address; 6],
-    vendor: Address,
-    h: BytesN<32>,
+pub struct Trip {
+    pub e: Env,
+    pub v: VaultClient<'static>,
+    pub c: Config,
+    pub people: [Address; 6],
+    pub vendor: Address,
+    pub h: BytesN<32>,
 }
 impl Trip {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let e = Env::default();
         e.mock_all_auths();
         let admin = Address::generate(&e);
@@ -35,7 +35,8 @@ impl Trip {
             ],
             operator_fee: 10,
             join_deadline: 100,
-            objection_period: 10,
+            objection_period: 30,
+            departs_at: 0,
             settle_deadline: 200,
         };
         let v = VaultClient::new(&e, &e.register(Vault, (c.clone(),)));
@@ -53,13 +54,12 @@ impl Trip {
             h,
         }
     }
-    fn balance(&self, a: &Address) -> i128 {
+    pub fn balance(&self, a: &Address) -> i128 {
         token::Client::new(&self.e, &self.c.token).balance(a)
     }
-    fn check(&self) {
+    pub fn check(&self) {
         let s = self.v.summary();
         assert_eq!(self.balance(&self.v.address), s.pool + s.unseated);
-        assert_eq!(s.total_deposited, s.pool + s.unseated + s.paid_out);
         let unseated: i128 = self
             .people
             .iter()
@@ -74,11 +74,22 @@ impl Trip {
         assert_eq!(
             self.balance(&self.c.operator),
             if s.status == Status::Completed {
-                s.seats as i128 * 100 - l.paid
+                i128::from(s.seats) * 10
             } else {
                 0
             }
         );
+        assert_eq!(self.balance(&self.c.operator), s.operator_paid);
+        assert_eq!(
+            i128::from(s.seats) * 100,
+            s.pool + l.paid + s.operator_paid + s.refunded
+        );
+        let objecting = self
+            .people
+            .iter()
+            .filter(|a| self.v.pilgrim(a).objects)
+            .count();
+        assert_eq!(s.objections, objecting as u32);
         assert_eq!(
             self.people.iter().map(|a| self.balance(a)).sum::<i128>()
                 + self.balance(&self.vendor)
@@ -87,7 +98,7 @@ impl Trip {
             6000
         );
     }
-    fn seat(&self, n: usize) {
+    pub fn seat(&self, n: usize) {
         for a in &self.people[..n] {
             self.v.deposit(a, &100);
             self.check();
@@ -95,37 +106,42 @@ impl Trip {
         self.v.confirm();
         self.check();
     }
-    fn propose(&self, x: i128) -> u32 {
+    pub fn propose(&self, x: i128) -> u32 {
         self.v.propose_payment(&Category::Meals, &x, &self.h)
     }
-    fn time(&self, t: u64) {
+    pub fn time(&self, t: u64) {
         self.e.ledger().set_timestamp(t);
     }
 }
+
 #[test]
 fn rounding() {
     let t = Trip::new();
     let v = &t.v;
     t.seat(3);
     let id = t.propose(1);
-    t.time(10);
+    t.time(30);
     v.execute_payment(&id);
     t.check();
     let next = t.propose(269);
-    v.object(&t.people[0], &next);
-    assert!(v.try_object(&t.people[0], &next).is_err());
+    v.object(&t.people[0]);
+    assert_eq!(v.try_object(&t.people[0]), Err(Ok(AlreadyObjected)));
     assert_eq!(v.summary().status, Status::Confirmed);
-    v.object(&t.people[1], &next);
-    assert_eq!(v.summary().status, Status::Refunding);
-    assert_eq!(v.summary().lines.first().unwrap().pending, 0);
-    t.time(20);
-    assert!(v.try_execute_payment(&next).is_err());
+    v.object(&t.people[1]);
+    let s = v.summary();
+    assert_eq!(
+        (s.status, s.share, s.claims_left),
+        (Status::Refunding, 99, 3)
+    );
+    assert_eq!(s.lines.first().unwrap().pending, 0);
+    t.time(60);
+    assert_eq!(v.try_execute_payment(&next), Err(Ok(NotConfirmed)));
     t.e.mock_auths(&[]);
     for (a, x) in t.people.iter().zip([99, 99, 101]) {
         assert_eq!(v.claim_refund(a), x);
         assert_eq!(t.balance(a), 900 + x);
         t.check();
-        assert!(v.try_claim_refund(a).is_err());
+        assert_eq!(v.try_claim_refund(a), Err(Ok(AlreadyRefunded)));
     }
     assert_eq!(v.summary().pool, 0);
 }
@@ -156,7 +172,16 @@ fn validation() {
     invalid!(max_seats, 501, InvalidMaximum);
     invalid!(join_deadline, 0, JoinExpired);
     invalid!(settle_deadline, 100, InvalidSettlement);
+    let longest = Config {
+        settle_deadline: MAX_DURATION,
+        ..c.clone()
+    };
+    assert_eq!(validate(&longest), Ok(()));
+    invalid!(settle_deadline, MAX_DURATION + 1, SettlementTooFar);
+    invalid!(settle_deadline, u64::MAX, SettlementTooFar);
+    invalid!(departs_at, 200, InvalidDeparture);
     invalid!(objection_period, 0, InvalidPeriod);
+    invalid!(objection_period, MIN_OBJECTION_PERIOD - 1, InvalidPeriod);
     invalid!(objection_period, 100, WindowTooLong);
     invalid!(objection_period, u64::MAX, Overflow);
     let b = c.budget.first().unwrap();
@@ -217,6 +242,25 @@ fn validation() {
     assert_eq!(validate(&c), Err(InvalidLineCount));
 }
 
+/// Every other test starts at time zero, unlike a real ledger.
+#[test]
+fn limits_count_from_today() {
+    let t = Trip::new();
+    let now = 1_800_000_000;
+    t.time(now);
+    let at = |settle| {
+        let c = Config {
+            join_deadline: now + 100,
+            departs_at: now,
+            settle_deadline: now + settle,
+            ..t.c.clone()
+        };
+        t.e.as_contract(&t.v.address, || logic::initial(&t.e, &c).map(|_| ()))
+    };
+    assert_eq!(at(MAX_DURATION), Ok(()));
+    assert_eq!(at(MAX_DURATION + 1), Err(SettlementTooFar));
+}
+
 #[test]
 fn installments_capacity_and_withdrawals() {
     let t = Trip::new();
@@ -249,10 +293,7 @@ fn installments_capacity_and_withdrawals() {
     v.confirm();
     t.check();
     let s = v.summary();
-    assert_eq!(
-        (s.seats, s.pool, s.unseated, s.total_deposited),
-        (5, 500, 2, 502)
-    );
+    assert_eq!((s.seats, s.pool, s.unseated), (5, 500, 2));
     assert!(v.pilgrim(b).seated);
     assert_eq!(v.try_withdraw(b), Err(Ok(SeatLocked)));
     assert_eq!(v.try_deposit(a, &1), Err(Ok(NotOpen)));
@@ -261,6 +302,7 @@ fn installments_capacity_and_withdrawals() {
     assert_eq!(v.pilgrim(a).deposited, 0);
     t.check();
 }
+
 #[test]
 fn join_boundary() {
     let t = Trip::new();
@@ -283,6 +325,7 @@ fn join_boundary() {
     assert_eq!(v.try_trigger_refund(), Err(Ok(RefundUnavailable)));
     t.check();
 }
+
 #[test]
 fn reservations_and_execution() {
     let t = Trip::new();
@@ -308,13 +351,12 @@ fn reservations_and_execution() {
         v.try_propose_payment(&Category::Meals, &1, &t.h),
         Err(Ok(CapExceeded))
     );
-    v.object(a, &x);
-    v.object(a, &y);
+    v.object(a);
     v.cancel_payment(&x);
     assert_eq!(v.payment(&x).status, PaymentStatus::Cancelled);
     assert_eq!(v.try_cancel_payment(&x), Err(Ok(NotPending)));
     assert_eq!(v.try_execute_payment(&x), Err(Ok(NotPending)));
-    assert_eq!(v.try_object(a, &x), Err(Ok(NotPending)));
+    assert!(v.pilgrim(a).objects);
     let z = t.propose(100);
     assert_eq!(
         v.payments(&1, &u32::MAX),
@@ -323,10 +365,9 @@ fn reservations_and_execution() {
     assert!(v.payments(&3, &1).is_empty());
     assert!(v.payments(&0, &0).is_empty());
     assert_eq!(v.payment(&y).evidence_hash, t.h);
-    t.time(9);
+    t.time(29);
     assert_eq!(v.try_execute_payment(&y), Err(Ok(TooEarly)));
-    t.time(10);
-    assert_eq!(v.try_object(&t.people[1], &y), Err(Ok(ObjectionClosed)));
+    t.time(30);
     v.mock_auths(&[]).execute_payment(&y);
     t.check();
     assert_eq!(v.try_execute_payment(&y), Err(Ok(NotPending)));
@@ -349,9 +390,9 @@ fn settlement_boundary() {
     v.deposit(b, &20);
     t.time(99);
     t.seat(2);
-    t.time(189);
+    t.time(169);
     let id = t.propose(180);
-    t.time(190);
+    t.time(170);
     assert_eq!(
         v.try_propose_payment(&Category::Meals, &1, &t.h),
         Err(Ok(CapExceeded))
@@ -402,19 +443,19 @@ fn strict_majorities() {
             v.deposit(b, &90);
             t.seat(n);
             let paid = t.propose(100);
-            t.time(10);
+            t.time(30);
             v.execute_payment(&paid);
             let id = t.propose(30);
-            assert_eq!(v.try_claim_refund(b), Err(Ok(NotRefunding)));
-            assert_eq!(v.try_object(b, &id), Err(Ok(NoSeat)));
+            assert_eq!(v.try_claim_refund(b), Err(Ok(NoSeat)));
+            assert_eq!(v.try_claim_refund(&t.people[0]), Err(Ok(NothingToClaim)));
+            assert_eq!(v.try_object(b), Err(Ok(NoSeat)));
             assert_eq!(v.try_attest_departure(b), Err(Ok(NoSeat)));
-            t.time(19);
             for a in &t.people[..n / 2] {
-                v.object(a, &id);
+                v.object(a);
                 v.attest_departure(a);
                 assert!(v.pilgrim(a).attested);
                 assert_eq!(v.try_attest_departure(a), Err(Ok(AlreadyAttested)));
-                assert_eq!(v.try_object(a, &id), Err(Ok(AlreadyObjected)));
+                assert_eq!(v.try_object(a), Err(Ok(AlreadyObjected)));
                 assert_eq!(v.summary().status, Status::Confirmed);
                 t.check();
             }
@@ -422,69 +463,76 @@ fn strict_majorities() {
             if complete {
                 v.attest_departure(decisive);
                 assert_eq!(v.summary().status, Status::Completed);
-                assert_eq!(v.summary().pool, 0);
             } else {
-                v.object(decisive, &id);
+                v.object(decisive);
                 assert_eq!(v.summary().status, Status::Refunding);
             }
+            t.check();
             assert_eq!(v.summary().unseated, 90);
             assert_eq!(v.summary().lines.first().unwrap().pending, 0);
             assert_eq!(v.payment(&id).status, PaymentStatus::Cancelled);
-            t.time(20);
+            t.time(60);
             assert_eq!(v.try_execute_payment(&id), Err(Ok(NotConfirmed)));
-            assert_eq!(v.try_object(b, &id), Err(Ok(NotConfirmed)));
-            assert_eq!(v.try_attest_departure(b), Err(Ok(NotConfirmed)));
+            assert_eq!(v.try_object(decisive), Err(Ok(NotConfirmed)));
+            assert_eq!(v.try_withdraw_objection(decisive), Err(Ok(NotConfirmed)));
+            assert_eq!(v.try_attest_departure(decisive), Err(Ok(NotConfirmed)));
             assert_eq!(v.withdraw(b), 90);
-            t.check();
+            for a in &t.people[..n] {
+                v.claim_refund(a);
+                t.check();
+            }
+            assert_eq!(v.summary().pool, 0);
         }
     }
 }
+
+/// Every restricted call must fail both unsigned and signed by someone else.
 #[test]
-fn requires_signers() {
+fn requires_the_right_signer() {
     use soroban_sdk::{
         testutils::{MockAuth, MockAuthInvoke},
         IntoVal,
     };
     let t = Trip::new();
     let v = &t.v;
-    let a = &t.people[0];
-    let wrong = Address::generate(&t.e);
-    assert!(v
-        .mock_auths(&[MockAuth {
-            address: &wrong,
-            invoke: &MockAuthInvoke {
+    let [a, wrong, ..] = &t.people;
+    macro_rules! only {
+        ($signer:expr, $method:ident, $try:ident, ($($arg:expr),*)) => {{
+            let args = ($($arg.clone(),)*).into_val(&t.e);
+            let invoke = MockAuthInvoke {
                 contract: &v.address,
-                fn_name: "deposit",
-                args: (a.clone(), 100i128).into_val(&t.e),
-                sub_invokes: &[]
-            }
-        }])
-        .try_deposit(a, &100)
-        .is_err());
+                fn_name: stringify!($method),
+                args,
+                sub_invokes: &[],
+            };
+            let forged = [MockAuth { address: wrong, invoke: &invoke }];
+            assert!(v.mock_auths(&[]).$try($(&$arg),*).is_err());
+            assert!(v.mock_auths(&forged).$try($(&$arg),*).is_err());
+            t.e.mock_all_auths();
+            v.$method($(&$arg),*);
+            assert_eq!(t.e.auths()[0].0, $signer);
+        }};
+    }
+    let boss = t.c.operator.clone();
+    only!(*a, deposit, try_deposit, (a, 100i128));
+    only!(*a, withdraw, try_withdraw, (a));
     v.deposit(a, &100);
-    assert_eq!(t.e.auths()[0].0, *a);
-    assert!(v.mock_auths(&[]).try_withdraw(a).is_err());
-    v.deposit(&t.people[1], &100);
-    assert!(v.mock_auths(&[]).try_confirm().is_err());
-    v.confirm();
-    assert_eq!(t.e.auths()[0].0, t.c.operator);
-    assert!(v
-        .mock_auths(&[])
-        .try_propose_payment(&Category::Meals, &1, &t.h)
-        .is_err());
-    let id = t.propose(1);
-    assert_eq!(t.e.auths()[0].0, t.c.operator);
-    assert!(v.mock_auths(&[]).try_cancel_payment(&id).is_err());
-    assert!(v.mock_auths(&[]).try_object(a, &id).is_err());
-    assert!(v.mock_auths(&[]).try_attest_departure(a).is_err());
-    v.object(a, &id);
-    assert_eq!(t.e.auths()[0].0, *a);
-    v.attest_departure(a);
-    assert_eq!(t.e.auths()[0].0, *a);
-    v.cancel_payment(&id);
-    assert_eq!(t.e.auths()[0].0, t.c.operator);
+    v.deposit(wrong, &100);
+    v.deposit(&t.people[2], &100);
+    only!(boss, confirm, try_confirm, ());
+    only!(
+        boss,
+        propose_payment,
+        try_propose_payment,
+        (Category::Meals, 1i128, t.h)
+    );
+    only!(boss, cancel_payment, try_cancel_payment, (0u32));
+    only!(*a, object, try_object, (a));
+    only!(*a, withdraw_objection, try_withdraw_objection, (a));
+    only!(*a, attest_departure, try_attest_departure, (a));
     t.check();
 }
+
 #[test]
 fn direct_transfer_and_failed_deposit() {
     let t = Trip::new();
@@ -496,7 +544,7 @@ fn direct_transfer_and_failed_deposit() {
     assert!(v.try_deposit(&empty, &100).is_err());
     assert_eq!(v.pilgrim(&empty).deposited, 0);
     assert_eq!(v.summary(), before);
-    assert_eq!(before.total_deposited, 0);
+    assert_eq!(before.unseated, 0);
     for a in &t.people[..2] {
         v.deposit(a, &100);
     }
@@ -504,8 +552,8 @@ fn direct_transfer_and_failed_deposit() {
     for a in &t.people[..2] {
         v.attest_departure(a);
     }
-    assert_eq!(t.balance(&v.address), 22);
-    assert_eq!(t.balance(&t.c.operator), 200);
+    assert_eq!(t.balance(&v.address), 22 + 180);
+    assert_eq!(t.balance(&t.c.operator), 20);
 }
 
 #[test]
@@ -547,7 +595,11 @@ fn seeded_sequence() {
                 let _ = v.try_cancel_payment(&id);
             }
             3 => {
-                let _ = v.try_object(a, &id);
+                if v.pilgrim(a).objects {
+                    v.withdraw_objection(a);
+                } else if v.summary().objections < 2 {
+                    let _ = v.try_object(a);
+                }
             }
             _ => {
                 let _ = v.try_execute_payment(&id);
@@ -555,7 +607,7 @@ fn seeded_sequence() {
         }
         t.check();
     }
-    assert!(v.summary().paid_out > 0);
+    assert!(t.balance(&t.vendor) > 0);
     t.time(200);
     v.trigger_refund();
     t.check();
@@ -599,9 +651,7 @@ fn independent_categories_and_zero_refunds() {
     t.time(200);
     v.trigger_refund();
     for p in [a, b] {
-        assert_eq!(v.claim_refund(p), 0);
-        assert!(v.pilgrim(p).refunded);
-        assert_eq!(v.try_claim_refund(p), Err(Ok(AlreadyRefunded)));
+        assert_eq!(v.try_claim_refund(p), Err(Ok(NothingToClaim)));
     }
     assert_eq!(v.withdraw(partial), 99);
     assert_eq!(t.balance(&v.address), 0);

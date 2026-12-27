@@ -26,7 +26,6 @@ pub struct Payment {
     pub amount: i128,
     pub evidence_hash: BytesN<32>,
     pub execute_after: u64,
-    pub objections: u32,
     pub status: PaymentStatus,
 }
 #[contracttype]
@@ -38,25 +37,39 @@ pub struct LineSummary {
     pub pending: i128,
     pub paid: i128,
 }
+/// The vault holds at least `pool + unseated`, unless the token itself takes
+/// money back or charges for transfers.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Summary {
     pub status: Status,
+    /// Locked when the operator confirms; every majority is counted against it.
     pub seats: u32,
     pub fully_paid: u32,
-    pub total_deposited: i128,
+    /// Money of the seated group that has not left the vault.
     pub pool: i128,
+    /// Deposits that did not become a seat. Their owners can always withdraw.
     pub unseated: i128,
-    pub paid_out: i128,
+    pub operator_paid: i128,
+    pub refunded: i128,
+    /// Seats that currently object to all further spending.
+    pub objections: u32,
     pub attestations: u32,
     pub payment_count: u32,
+    /// Set once spending ends: what each seat gets back, and how many still can.
+    /// The last claim also takes the rounding remainder.
+    pub share: i128,
+    pub claims_left: u32,
     pub lines: Vec<LineSummary>,
 }
+
 #[contracttype]
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct PilgrimInfo {
     pub deposited: i128,
+    /// Worked out on every read: paid in full when the operator confirmed.
     pub seated: bool,
+    pub objects: bool,
     pub attested: bool,
     pub refunded: bool,
 }

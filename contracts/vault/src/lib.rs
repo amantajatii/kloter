@@ -1,4 +1,6 @@
 #![no_std]
+#[cfg(test)]
+mod attacks;
 mod error;
 mod events;
 mod logic;
@@ -7,14 +9,17 @@ mod storage;
 #[cfg(test)]
 mod test;
 mod types;
+mod votes;
 use error::ensure;
 pub use error::Error;
 use events::*;
+pub use logic::{MAX_DURATION, MIN_OBJECTION_PERIOD};
 use soroban_sdk::{contract, contractimpl, symbol_short, token, Address, BytesN, Env, Vec};
 use storage::*;
 pub use types::*;
 use Error::*;
 
+/// The money of one umrah departure. There is no admin and no upgrade.
 #[contract]
 pub struct Vault;
 
@@ -23,15 +28,12 @@ fn send(e: &Env, c: &Config, to: &Address, amount: i128) {
         token::Client::new(e, &c.token).transfer(&e.current_contract_address(), to, &amount);
     }
 }
+
 fn refunding(e: &Env, s: &mut Summary) {
     s.finish(Status::Refunding);
-    let i = e.storage().instance();
-    i.set(&symbol_short!("claims"), &s.seats);
-    if s.seats > 0 {
-        i.set(&symbol_short!("share"), &(s.pool / i128::from(s.seats)));
-    }
     Refunding { pool: s.pool }.publish(e);
 }
+
 fn open(e: &Env, s: &Summary, c: &Config) -> Result<(), Error> {
     s.require(Status::Open)?;
     ensure(e.ledger().timestamp() < c.join_deadline, JoinExpired)
@@ -51,6 +53,8 @@ impl Vault {
         .publish(&e);
         Ok(())
     }
+
+    /// Installments are fine. A seat needs the full price before confirmation.
     pub fn deposit(e: Env, pilgrim: Address, amount: i128) -> Result<(), Error> {
         pilgrim.require_auth();
         let c = config(&e)?;
@@ -64,14 +68,15 @@ impl Vault {
             ensure(s.fully_paid < c.max_seats, Full)?;
             s.fully_paid = s.fully_paid.checked_add(1).ok_or(Overflow)?;
         }
-        s.total_deposited = s.total_deposited.checked_add(amount).ok_or(Overflow)?;
-        s.unseated = s.total_deposited;
+        s.unseated = s.unseated.checked_add(amount).ok_or(Overflow)?;
         write(&e, Key::Person(pilgrim.clone()), &p);
         save(&e, &s);
         token::Client::new(&e, &c.token).transfer(&pilgrim, e.current_contract_address(), &amount);
         Deposited { pilgrim, amount }.publish(&e);
         Ok(())
     }
+
+    /// Open to everyone without a seat, in every state of the vault.
     pub fn withdraw(e: Env, pilgrim: Address) -> Result<i128, Error> {
         pilgrim.require_auth();
         let c = config(&e)?;
@@ -84,7 +89,6 @@ impl Vault {
             s.fully_paid = s.fully_paid.checked_sub(1).ok_or(Overflow)?;
         }
         s.unseated = s.unseated.checked_sub(amount).ok_or(Overflow)?;
-        s.total_deposited = s.total_deposited.checked_sub(amount).ok_or(Overflow)?;
         e.storage()
             .persistent()
             .remove(&Key::Person(pilgrim.clone()));
@@ -93,6 +97,8 @@ impl Vault {
         Withdrawn { pilgrim, amount }.publish(&e);
         Ok(amount)
     }
+
+    /// Locks every fully paid seat and turns the caps into group totals.
     pub fn confirm(e: Env) -> Result<(), Error> {
         let c = config(&e)?;
         c.operator.require_auth();
@@ -102,7 +108,7 @@ impl Vault {
         s.seats = s.fully_paid;
         s.status = Status::Confirmed;
         s.pool = c.price.checked_mul(s.seats.into()).ok_or(Overflow)?;
-        s.unseated = s.total_deposited.checked_sub(s.pool).ok_or(Overflow)?;
+        s.unseated = s.unseated.checked_sub(s.pool).ok_or(Overflow)?;
         for (i, b) in c.budget.iter().enumerate() {
             let mut l = s.lines.get(i as u32).ok_or(MissingState)?;
             l.cap_total = b.cap_per_seat.checked_mul(s.seats.into()).ok_or(Overflow)?;
@@ -112,42 +118,8 @@ impl Vault {
         Confirmed { seats: s.seats }.publish(&e);
         Ok(())
     }
-    pub fn attest_departure(e: Env, pilgrim: Address) -> Result<(), Error> {
-        pilgrim.require_auth();
-        let c = config(&e)?;
-        let mut s = state(&e)?;
-        s.require(Status::Confirmed)?;
-        ensure(
-            e.ledger().timestamp() < c.settle_deadline,
-            SettlementExpired,
-        )?;
-        let mut p = person(&e, &pilgrim, &s, &c);
-        ensure(p.seated, NoSeat)?;
-        ensure(!p.attested, AlreadyAttested)?;
-        p.attested = true;
-        write(&e, Key::Person(pilgrim.clone()), &p);
-        s.attestations = s.attestations.checked_add(1).ok_or(Overflow)?;
-        Attested {
-            pilgrim,
-            attestations: s.attestations,
-        }
-        .publish(&e);
-        let amount = s.pool;
-        if s.attestations > s.seats / 2 {
-            s.finish(Status::Completed);
-            s.pay(amount)?;
-        }
-        save(&e, &s);
-        if s.status == Status::Completed {
-            send(&e, &c, &c.operator, amount);
-            Completed {
-                operator: c.operator,
-                amount,
-            }
-            .publish(&e);
-        }
-        Ok(())
-    }
+
+    /// Anyone can start refunds once a deadline has passed.
     pub fn trigger_refund(e: Env) -> Result<(), Error> {
         let mut s = state(&e)?;
         let c = config(&e)?;
@@ -164,38 +136,33 @@ impl Vault {
         save(&e, &s);
         Ok(())
     }
+
+    /// Pays a seat its share after a stop, or of unspent budget after the trip.
+    /// Anyone can call it, because the money only ever goes to the pilgrim.
     pub fn claim_refund(e: Env, pilgrim: Address) -> Result<i128, Error> {
-        let mut s = state(&e)?;
-        s.require(Status::Refunding)?;
         let c = config(&e)?;
+        let mut s = state(&e)?;
         let mut p = person(&e, &pilgrim, &s, &c);
         ensure(p.seated, NoSeat)?;
         ensure(!p.refunded, AlreadyRefunded)?;
-        let i = e.storage().instance();
-        let claims: u32 = i.get(&symbol_short!("claims")).ok_or(MissingState)?;
-        let amount = if claims == 1 {
-            s.pool
-        } else {
-            i.get(&symbol_short!("share")).ok_or(MissingState)?
-        };
-        i.set(
-            &symbol_short!("claims"),
-            &claims.checked_sub(1).ok_or(Overflow)?,
-        );
+        ensure(s.claims_left > 0 && s.pool > 0, NothingToClaim)?;
+        let amount = s.claim()?;
         p.refunded = true;
         write(&e, Key::Person(pilgrim.clone()), &p);
-        s.pay(amount)?;
         save(&e, &s);
         send(&e, &c, &pilgrim, amount);
         Refunded { pilgrim, amount }.publish(&e);
         Ok(amount)
     }
+
     pub fn config(e: Env) -> Result<Config, Error> {
         config(&e)
     }
+
     pub fn summary(e: Env) -> Result<Summary, Error> {
         state(&e)
     }
+
     pub fn pilgrim(e: Env, address: Address) -> Result<PilgrimInfo, Error> {
         Ok(person(&e, &address, &state(&e)?, &config(&e)?))
     }

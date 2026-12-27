@@ -29,9 +29,12 @@ pub struct Config {
     pub min_seats: u32,
     pub max_seats: u32,
     pub budget: Vec<BudgetLine>,
+    /// Per seat, and all the operator is paid.
     pub operator_fee: i128,
     pub join_deadline: u64,
     pub objection_period: u64,
+    /// Pilgrims can confirm that they travelled from this time on.
+    pub departs_at: u64,
     pub settle_deadline: u64,
 }
 pub fn keep_alive(e: &Env) {

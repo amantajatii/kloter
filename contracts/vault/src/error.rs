@@ -34,14 +34,17 @@ pub enum Error {
     UnknownPayment = 29,
     NotPending = 30,
     NoSeat = 31,
-    ObjectionClosed = 32,
+    NotObjecting = 32,
     AlreadyObjected = 33,
     TooEarly = 34,
     SettlementExpired = 35,
     AlreadyAttested = 36,
     RefundUnavailable = 37,
-    NotRefunding = 38,
+    NothingToClaim = 38,
     AlreadyRefunded = 39,
+    InvalidDeparture = 40,
+    SettlementTooFar = 41,
+    TooEarlyToAttest = 42,
 }
 pub fn ensure(condition: bool, error: Error) -> Result<(), Error> {
     if condition {

@@ -1,7 +1,9 @@
 use super::*;
 use crate::{VaultArgs, VaultClient};
+
 #[contractimpl]
 impl Vault {
+    /// Reserves part of a cap. Money moves only after the objection period.
     pub fn propose_payment(
         e: Env,
         category: Category,
@@ -34,48 +36,59 @@ impl Vault {
             amount,
             evidence_hash,
             execute_after,
-            objections: 0,
             status: PaymentStatus::Pending,
         };
         s.lines.set(i, l);
         write(&e, Key::Payment(id), &payment);
         save(&e, &s);
-        Proposed { payment }.publish(&e);
+        Proposed { id, payment }.publish(&e);
         Ok(id)
     }
+
     pub fn cancel_payment(e: Env, payment_id: u32) -> Result<(), Error> {
         config(&e)?.operator.require_auth();
-        resolve(&e, payment_id, false)
-    }
-    pub fn execute_payment(e: Env, payment_id: u32) -> Result<(), Error> {
-        resolve(&e, payment_id, true)
-    }
-    pub fn object(e: Env, pilgrim: Address, payment_id: u32) -> Result<(), Error> {
-        pilgrim.require_auth();
         let mut s = state(&e)?;
         let mut p = pending(&e, payment_id, &s)?;
-        ensure(person(&e, &pilgrim, &s, &config(&e)?).seated, NoSeat)?;
-        ensure(e.ledger().timestamp() < p.execute_after, ObjectionClosed)?;
-        let k = Key::Vote(payment_id, pilgrim.clone());
-        ensure(!e.storage().persistent().has(&k), AlreadyObjected)?;
-        write(&e, k, &true);
-        p.objections = p.objections.checked_add(1).ok_or(Overflow)?;
+        let (i, mut l) = s.line(p.category)?;
+        l.pending = l.pending.checked_sub(p.amount).ok_or(Overflow)?;
+        s.lines.set(i, l);
+        p.status = PaymentStatus::Cancelled;
         write(&e, Key::Payment(payment_id), &p);
-        Objected {
-            pilgrim,
-            id: payment_id,
-            objections: p.objections,
-        }
-        .publish(&e);
-        if p.objections > s.seats / 2 {
-            refunding(&e, &mut s);
-        }
         save(&e, &s);
+        Cancelled { id: payment_id }.publish(&e);
         Ok(())
     }
+
+    /// Open to anyone, because amount and vendor are already fixed.
+    pub fn execute_payment(e: Env, payment_id: u32) -> Result<(), Error> {
+        let c = config(&e)?;
+        let mut s = state(&e)?;
+        let mut p = pending(&e, payment_id, &s)?;
+        let now = e.ledger().timestamp();
+        ensure(now >= p.execute_after, TooEarly)?;
+        ensure(now < c.settle_deadline, SettlementExpired)?;
+        let (i, mut l) = s.line(p.category)?;
+        l.pending = l.pending.checked_sub(p.amount).ok_or(Overflow)?;
+        l.paid = l.paid.checked_add(p.amount).ok_or(Overflow)?;
+        s.lines.set(i, l);
+        s.take(p.amount)?;
+        p.status = PaymentStatus::Executed;
+        write(&e, Key::Payment(payment_id), &p);
+        save(&e, &s);
+        send(&e, &c, &p.vendor, p.amount);
+        Executed {
+            id: payment_id,
+            vendor: p.vendor,
+            amount: p.amount,
+        }
+        .publish(&e);
+        Ok(())
+    }
+
     pub fn payment(e: Env, id: u32) -> Result<Payment, Error> {
         payment(&e, id, &state(&e)?)
     }
+
     pub fn payments(e: Env, start: u32, limit: u32) -> Result<Vec<Payment>, Error> {
         let mut out = Vec::new(&e);
         let s = state(&e)?;
@@ -84,36 +97,4 @@ impl Vault {
         }
         Ok(out)
     }
-}
-fn resolve(e: &Env, id: u32, execute: bool) -> Result<(), Error> {
-    let mut s = state(e)?;
-    let mut p = pending(e, id, &s)?;
-    let (i, mut l) = s.line(p.category)?;
-    l.pending = l.pending.checked_sub(p.amount).ok_or(Overflow)?;
-    let c = config(e)?;
-    if execute {
-        let now = e.ledger().timestamp();
-        ensure(now >= p.execute_after, TooEarly)?;
-        ensure(now < c.settle_deadline, SettlementExpired)?;
-        l.paid = l.paid.checked_add(p.amount).ok_or(Overflow)?;
-        s.pay(p.amount)?;
-        p.status = PaymentStatus::Executed;
-    } else {
-        p.status = PaymentStatus::Cancelled;
-    }
-    s.lines.set(i, l);
-    write(e, Key::Payment(id), &p);
-    save(e, &s);
-    if execute {
-        send(e, &c, &p.vendor, p.amount);
-        Executed {
-            id,
-            vendor: p.vendor,
-            amount: p.amount,
-        }
-        .publish(e);
-    } else {
-        Cancelled { id }.publish(e);
-    }
-    Ok(())
 }

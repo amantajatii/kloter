@@ -1,6 +1,9 @@
 use super::*;
 use kloter_vault::VaultClient;
-use soroban_sdk::{testutils::Address as _, token, vec, String};
+use soroban_sdk::{
+    testutils::{storage::Persistent, Address as _, Ledger},
+    token, vec, String,
+};
 const WASM: &[u8] = include_bytes!("../../../target/wasm32v1-none/release/kloter_vault.wasm");
 
 #[test]
@@ -26,12 +29,13 @@ fn independent_vaults() {
             BudgetLine {
                 category: Category::Meals,
                 vendor: Address::generate(&e),
-                cap_per_seat: 100,
+                cap_per_seat: 90,
             },
         ],
-        operator_fee: 0,
+        operator_fee: 10,
         join_deadline: 100,
-        objection_period: 10,
+        objection_period: 30,
+        departs_at: 0,
         settle_deadline: 200,
     };
     assert!(f.try_create_departure(&c).is_err());
@@ -40,9 +44,24 @@ fn independent_vaults() {
     invalid.price = 0;
     assert!(f.try_create_departure(&invalid).is_err());
     assert_eq!(f.count(), 0);
+    let salt = e
+        .crypto()
+        .sha256(&(0u32, c.operator.clone()).to_xdr(&e))
+        .to_bytes();
+    let expected = e
+        .deployer()
+        .with_address(f.address.clone(), salt)
+        .deployed_address();
+    let max = 3_110_400;
+    e.ledger().set_max_entry_ttl(max);
+    e.ledger().set_min_persistent_entry_ttl(4096);
     let x = VaultClient::new(&e, &f.create_departure(&c));
-    assert_eq!(e.auths()[0].0, c.operator);
+    assert_eq!(x.address, expected);
+    e.as_contract(&f.address, || {
+        assert!(e.storage().persistent().get_ttl(&0u32) >= max - 1);
+    });
     let y = VaultClient::new(&e, &f.create_departure(&c));
+    assert_eq!(e.auths()[0].0, c.operator);
     assert_ne!(x.address, y.address);
     assert_eq!(f.count(), 2);
     assert_eq!(
@@ -61,12 +80,13 @@ fn independent_vaults() {
     x.confirm();
     y.confirm();
     x.attest_departure(&a);
-    assert_eq!(bank.balance(&x.address), 0);
+    assert_eq!(bank.balance(&x.address), 90);
     assert_eq!(bank.balance(&y.address), 100);
     assert_eq!(y.summary().pool, 100);
-    let id = y.propose_payment(&Category::Meals, &100, &hash);
-    y.object(&a, &id);
+    y.propose_payment(&Category::Meals, &90, &hash);
+    y.object(&a);
     assert_eq!(y.claim_refund(&a), 100);
-    assert_eq!(bank.balance(&a), 100);
-    assert_eq!(bank.balance(&c.operator), 100);
+    assert_eq!(x.claim_refund(&a), 90);
+    assert_eq!(bank.balance(&a), 190);
+    assert_eq!(bank.balance(&c.operator), 10);
 }

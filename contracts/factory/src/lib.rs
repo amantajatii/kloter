@@ -2,8 +2,8 @@
 use kloter_types::keep_alive;
 pub use kloter_types::{BudgetLine, Category, Config};
 use soroban_sdk::{
-    contract, contracterror, contractevent, contractimpl, symbol_short, Address, BytesN,
-    ContractExecutable, Env, Vec,
+    contract, contracterror, contractevent, contractimpl, symbol_short, xdr::ToXdr, Address,
+    BytesN, ContractExecutable, Env, Vec,
 };
 #[cfg(test)]
 mod test;
@@ -25,6 +25,8 @@ pub struct Initialized {
 pub struct DepartureCreated {
     #[topic]
     pub index: u32,
+    #[topic]
+    pub operator: Address,
     pub vault: Address,
 }
 #[contractimpl]
@@ -43,12 +45,15 @@ impl Factory {
         config.operator.require_auth();
         let index = Self::count(e.clone());
         let count = index.checked_add(1).ok_or(Error::IndexOverflow)?;
-        let mut salt = [0; 32];
-        salt[28..].copy_from_slice(&index.to_be_bytes());
+        // Naming the operator keeps others from taking an address announced early.
+        let salt = e
+            .crypto()
+            .sha256(&(index, config.operator.clone()).to_xdr(&e));
+        let operator = config.operator.clone();
         let hash = Self::vault_wasm_hash(e.clone())?;
         let vault = e
             .deployer()
-            .with_current_contract(BytesN::from_array(&e, &salt))
+            .with_current_contract(salt)
             .deploy_contract(ContractExecutable::Wasm(hash), (config,));
         e.storage().instance().set(&symbol_short!("count"), &count);
         let p = e.storage().persistent();
@@ -58,6 +63,7 @@ impl Factory {
         keep_alive(&e);
         DepartureCreated {
             index,
+            operator,
             vault: vault.clone(),
         }
         .publish(&e);
