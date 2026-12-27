@@ -2,6 +2,8 @@
 
 **One vault for each Umrah group.** Kloter holds a pilgrim group's money on Stellar. Vendor payments must stay within agreed caps and go to addresses named before anyone paid. Pilgrims can stop spending together and claim unspent money without asking the operator.
 
+**Try it: [kloter.vercel.app](https://kloter.vercel.app)**. It runs on Stellar testnet with test money, and needs no wallet.
+
 *Kloter* is the Indonesian word for a departure group of pilgrims. Built for Stellar Hacks: Full Orbit, December 2026.
 
 > Testnet prototype. Not audited. Test tokens have no value.
