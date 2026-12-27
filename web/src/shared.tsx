@@ -2,36 +2,98 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { xdr } from "@stellar/stellar-sdk";
 import { explorer } from "./chain";
 import { explain } from "./errors";
+
+export type Call = [id: string, method: string, ...args: xdr.ScVal[]];
 export type Session = {
-  wallet: string;
+  account: string;
   busy: boolean;
-  run: (id: string, method: string, ...args: xdr.ScVal[]) => void;
   revision: number;
+  signIn: () => void;
+  run: (done: string, ...call: Call) => void;
 };
-export const short = (a: string) => a.slice(0, 6) + "…" + a.slice(-6);
-export function Address({
-  id,
-  compact = false,
-}: {
-  id: string;
-  compact?: boolean;
-}) {
+
+export const short = (a: string) => a.slice(0, 4) + "…" + a.slice(-4);
+
+export function ExternalIcon() {
+  return (
+    <svg className="icon" viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M6.5 3.5H3.5v9h9v-3M9.5 3h3.5v3.5M12.5 3.5 7.5 8.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+export function Address({ id, full = false }: { id: string; full?: boolean }) {
+  const kind = id.startsWith("C") ? "contract/" : "account/";
   return (
     <a
       className="address"
       title={id}
-      href={
-        explorer +
-        (id.startsWith("C") ? "contract/" : "account/") +
-        encodeURIComponent(id)
-      }
+      href={explorer + kind + encodeURIComponent(id)}
       target="_blank"
       rel="noreferrer"
     >
-      {compact ? short(id) : id} ↗
+      {full ? id : short(id)}
+      <ExternalIcon />
+      <span className="sr">opens the explorer</span>
     </a>
   );
 }
+
+/** A button that asks once more, in place, before anything irreversible. */
+export function Confirm({
+  label,
+  question,
+  busy,
+  tone = "primary",
+  onConfirm,
+}: {
+  label: string;
+  question: string;
+  busy: boolean;
+  tone?: "primary" | "quiet" | "danger";
+  onConfirm: () => void;
+}) {
+  const [asking, ask] = useState(false);
+  if (!asking)
+    return (
+      <button
+        type="button"
+        className={tone}
+        disabled={busy}
+        onClick={() => ask(true)}
+      >
+        {label}
+      </button>
+    );
+  return (
+    <div className="confirm" role="group" aria-label={label}>
+      <p>{question}</p>
+      <button
+        type="button"
+        className={tone === "danger" ? "danger" : "primary"}
+        disabled={busy}
+        autoFocus
+        onClick={() => {
+          ask(false);
+          onConfirm();
+        }}
+      >
+        {label}
+      </button>
+      <button type="button" className="quiet" onClick={() => ask(false)}>
+        Go back
+      </button>
+    </div>
+  );
+}
+
 export function useRead<T>(load: () => Promise<T>, key: string, poll = false) {
   const [data, set] = useState<{ key: string; value: T }>();
   const [error, fail] = useState("");
@@ -67,38 +129,38 @@ export function useRead<T>(load: () => Promise<T>, key: string, poll = false) {
       document.removeEventListener("visibilitychange", tick);
     };
   }, [key, count, poll]);
-  const value = data?.key === key ? data.value : undefined;
-  const state = error ? (
-    <p role="alert">
-      {error}{" "}
-      <button onClick={() => retry(count + 1)} type="button">
-        Retry
-      </button>
-    </p>
-  ) : value === undefined ? (
-    <p role="status">Reading the ledger…</p>
-  ) : null;
-  return { value, state };
+  return {
+    value: data?.key === key ? data.value : undefined,
+    last: data?.value,
+    error,
+    retry: () => retry(count + 1),
+  };
 }
-export function Table({
-  heads,
-  children,
+
+export function ReadError({
+  message,
+  retry,
 }: {
-  heads: string[];
-  children: ReactNode;
+  message: string;
+  retry: () => void;
 }) {
   return (
-    <div className="scroll" tabIndex={0}>
-      <table>
-        <thead>
-          <tr>
-            {heads.map((h) => (
-              <th key={h}>{h}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
+    <div className="alert" role="alert">
+      <p>{message}</p>
+      <button type="button" className="quiet" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
+export function Skeleton({ rows }: { rows: number }): ReactNode {
+  return (
+    <div role="status">
+      <span className="sr">Loading</span>
+      {Array.from({ length: rows }, (_, i) => (
+        <div className="skeleton" key={i} />
+      ))}
     </div>
   );
 }

@@ -95,6 +95,19 @@ export async function createCast(pilgrimCount: number): Promise<Cast> {
   };
 }
 
+/** Accounts that use test XLM, so any visitor with a funded account can join. */
+export async function createXlmCast(pilgrimCount: number): Promise<Cast> {
+  const [operator, airline, hotel] = [
+    Keypair.random(),
+    Keypair.random(),
+    Keypair.random(),
+  ];
+  const pilgrims = Array.from({ length: pilgrimCount }, () => Keypair.random());
+  await Promise.all([operator, airline, hotel, ...pilgrims].map(fundAccount));
+  const token = Asset.native().contractId(NETWORK_PASSPHRASE);
+  return { token, operator, airline, hotel, pilgrims };
+}
+
 export async function openGroup(
   factory: contract.Client,
   cast: Cast,

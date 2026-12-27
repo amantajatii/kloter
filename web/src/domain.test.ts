@@ -3,8 +3,9 @@ import { contract, scValToNative } from "@stellar/stellar-sdk";
 import {
   actions,
   breakdown,
-  deadline,
   duration,
+  majority,
+  outlook,
   money,
   parse,
   validate,
@@ -89,7 +90,7 @@ describe("ledger", () => {
   it("round trips contract fields", () =>
     expect(scValToNative(encode(c))).toEqual(c));
   it("validates caps, seats, times and vendors", () => {
-    expect(validate(c, 10n)).toEqual([]);
+    expect(validate(c, 10n)).toEqual({});
     for (const change of [
       { operator_fee: 1n },
       { min_seats: 4 },
@@ -99,15 +100,17 @@ describe("ledger", () => {
       { operator: factory },
       { name: "é".repeat(33) },
     ])
-      expect(validate({ ...c, ...change }, 10n).length).toBeGreaterThan(0);
+      expect(validate({ ...c, ...change }, 10n)).not.toEqual({});
   });
-  it("reports the earliest applicable deadline", () => {
-    expect(deadline(c, s, 30n, [pay])).toContain("Objections close");
-    expect(deadline(c, s, 60n)).toContain("passed");
-    expect(deadline(c, { ...s, status: 0 }, 10n)).toContain("lock seats");
-    expect(deadline(c, { ...s, status: 3 }, 60n)).toContain(
-      "No refund deadline",
-    );
+  it("says what happens next in each state", () => {
+    expect(outlook(c, { ...s, status: 0 }, 10n)).toContain("join until");
+    expect(outlook(c, { ...s, status: 0 }, 20n)).toContain("take their money");
+    expect(outlook(c, s, 30n)).toContain("shared back");
+    expect(outlook(c, s, 60n)).toContain("Anyone can start refunds");
+    expect(outlook(c, { ...s, status: 3 }, 60n)).toContain("stopped");
+  });
+  it("needs more than half the seats for a decision", () => {
+    expect([1, 2, 3, 4, 5].map(majority)).toEqual([1, 2, 2, 3, 3]);
   });
   it("restricts operator and pilgrim actions", () => {
     expect(actions(c, s, c.operator, p, 30n, pay)).toMatchObject({

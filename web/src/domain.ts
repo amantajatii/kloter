@@ -9,9 +9,9 @@ export const categories = [
   "Documents",
 ];
 export const statuses = [
-  "Open for deposits",
-  "Seats locked",
-  "Completed",
+  "Collecting deposits",
+  "Trip confirmed",
+  "Departed",
   "Refunding",
 ];
 export type Budget = { category: number; vendor: string; cap_per_seat: bigint };
@@ -79,7 +79,7 @@ export function duration(seconds: bigint) {
   });
   return parts.slice(0, 2).join(" ") || "0 seconds";
 }
-const when = (seconds: bigint) =>
+export const when = (seconds: bigint) =>
   new Date(Number(seconds) * 1000).toLocaleString("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
@@ -109,35 +109,21 @@ export function breakdown(s: Summary) {
     released: s.paid_out - paid,
   };
 }
-export function deadline(
-  c: Config,
-  s: Summary,
-  t: bigint,
-  payments: Payment[] = [],
-) {
-  const at = s.status === 0 ? c.join_deadline : c.settle_deadline;
-  if (s.status >= 2)
-    return s.status === 2
-      ? "Departure confirmed. No deadlines remain."
-      : "Payments stopped. No refund deadline.";
-  const next = payments
-    .filter((p) => p.status === 0 && p.execute_after > t)
-    .sort((a, b) => Number(a.execute_after - b.execute_after))[0];
-  if (next && next.execute_after < at)
-    return (
-      when(next.execute_after) +
-      " · Objections close for " +
-      categories[next.category] +
-      ". Anyone can then pay the vendor before settlement."
-    );
-  const detail =
-    s.status === 0
-      ? "The operator must lock seats or anyone can start refunds."
-      : "A majority must confirm departure or anyone can start refunds.";
-  return at <= t
-    ? "Deadline passed. Anyone can start refunds."
-    : when(at) + " · " + detail;
+/** One plain sentence on where the group stands and what happens next. */
+export function outlook(c: Config, s: Summary, t: bigint) {
+  if (s.status === 2)
+    return "Most pilgrims confirmed they departed. The operator has been paid.";
+  if (s.status === 3)
+    return "Spending has stopped. Pilgrims can take back what is left.";
+  if (s.status === 0)
+    return t < c.join_deadline
+      ? `Pilgrims can join until ${when(c.join_deadline)}. If the operator has not confirmed the trip by then, everyone gets their money back.`
+      : "The joining deadline passed without a confirmed trip. Everyone can take their money back.";
+  return t < c.settle_deadline
+    ? `If most pilgrims have not confirmed departure by ${when(c.settle_deadline)}, the money left is shared back.`
+    : "The departure deadline has passed. Anyone can start refunds.";
 }
+export const majority = (seats: number) => Math.floor(seats / 2) + 1;
 export function actions(
   c: Config,
   s: Summary,
@@ -171,53 +157,55 @@ export function actions(
 }
 export const validAddress = (v: string) =>
   StrKey.isValidEd25519PublicKey(v) || StrKey.isValidContract(v);
+export type Field =
+  | "name"
+  | "token"
+  | "price"
+  | "fee"
+  | "seats"
+  | "budget"
+  | "total"
+  | "join"
+  | "objection"
+  | "settle";
+/** Mirrors the contract's rules, keyed by the form field that breaks them. */
 export function validate(c: Config, t: bigint) {
-  const errors: string[] = [];
-  if (!c.name.trim() || new TextEncoder().encode(c.name).length > 64)
-    errors.push("Enter a group name of 1–64 bytes.");
+  const errors: Partial<Record<Field, string>> = {};
+  const seatsValid =
+    Number.isInteger(c.min_seats) &&
+    Number.isInteger(c.max_seats) &&
+    c.min_seats >= 1 &&
+    c.max_seats >= c.min_seats &&
+    c.max_seats <= 500;
+  if (!c.name.trim()) errors.name = "Give the group a name.";
+  else if (new TextEncoder().encode(c.name).length > 64)
+    errors.name = "Use a shorter name.";
   if (!StrKey.isValidContract(c.token))
-    errors.push("Enter a valid token contract.");
-  if (
-    c.price <= 0n ||
-    c.price * BigInt(Number.isInteger(c.max_seats) ? c.max_seats : 0) >=
-      2n ** 127n
-  )
-    errors.push("Enter a positive price within the group limit.");
-  if (c.operator_fee < 0n) errors.push("Enter a non-negative operator fee.");
+    errors.token = "Enter a token contract address. It starts with C.";
+  if (c.price <= 0n) errors.price = "Enter a price above zero.";
+  else if (seatsValid && c.price * BigInt(c.max_seats) >= 2n ** 127n)
+    errors.price = "This price is too large.";
+  if (c.operator_fee < 0n) errors.fee = "Enter zero or more.";
+  if (!seatsValid)
+    errors.seats = "Use whole numbers from 1 to 500, with the minimum first.";
   if (
     c.budget.length < 1 ||
     c.budget.length > 7 ||
     new Set(c.budget.map((b) => b.category)).size !== c.budget.length
   )
-    errors.push("Choose one to seven different categories.");
-  if (
-    c.budget.some(
-      (b) =>
-        !validAddress(b.vendor) ||
-        b.vendor === c.operator ||
-        b.cap_per_seat <= 0n,
-    )
-  )
-    errors.push(
-      "Each category needs a positive cap and a valid vendor other than the operator.",
-    );
+    errors.budget = "Use each cost category once.";
+  else if (c.budget.some((b) => b.cap_per_seat <= 0n))
+    errors.budget = "Every cost needs an amount above zero.";
+  else if (c.budget.some((b) => !validAddress(b.vendor)))
+    errors.budget = "Every cost needs a valid vendor address.";
+  else if (c.budget.some((b) => b.vendor === c.operator))
+    errors.budget = "A vendor cannot be your own account.";
   if (sum(c.budget) + c.operator_fee !== c.price)
-    errors.push("Caps plus fee must equal the seat price.");
-  if (
-    !Number.isInteger(c.min_seats) ||
-    !Number.isInteger(c.max_seats) ||
-    c.min_seats < 1 ||
-    c.max_seats < c.min_seats ||
-    c.max_seats > 500
-  )
-    errors.push("Choose whole seat counts from 1 to 500, minimum first.");
-  if (c.join_deadline <= t) errors.push("Choose a future joining deadline.");
-  if (
-    c.objection_period <= 0n ||
-    c.join_deadline + c.objection_period >= c.settle_deadline
-  )
-    errors.push(
-      "Allow more than one full, positive objection period between deadlines.",
-    );
+    errors.total = "The costs and your fee must add up to the price.";
+  if (c.join_deadline <= t) errors.join = "Choose a time in the future.";
+  if (c.objection_period <= 0n) errors.objection = "Enter at least 1.";
+  if (c.join_deadline + c.objection_period >= c.settle_deadline)
+    errors.settle =
+      "Leave more time after joining closes than pilgrims have to object.";
   return errors;
 }

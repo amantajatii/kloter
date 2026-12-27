@@ -1,10 +1,11 @@
 /** Opens two long-running sample departures so the web app has something live to show. */
+import { readFile, writeFile } from "node:fs/promises";
 import {
   CATEGORY,
   HOTEL_CAP,
   PRICE,
   TRANSPORT_CAP,
-  createCast,
+  createXlmCast,
   deposit,
   evidence,
   loadFactoryId,
@@ -14,6 +15,7 @@ import {
 } from "./group.ts";
 import { connect, send } from "./stellar.ts";
 
+const DEPLOYMENT = new URL("../deployments/testnet.json", import.meta.url);
 const DAY_SECONDS = 86_400;
 const TERMS = {
   joinSeconds: 45 * DAY_SECONDS,
@@ -22,13 +24,13 @@ const TERMS = {
 };
 
 async function main(): Promise<void> {
-  const cast = await createCast(8);
+  const cast = await createXlmCast(8);
   const factory = await connect(await loadFactoryId(), cast.operator);
 
   step("Sample 1: still collecting deposits");
   const collecting = await openGroup(factory, cast, {
     ...TERMS,
-    name: "Sample: collecting deposits",
+    name: "Sample group: join this one",
     pilgrims: cast.pilgrims.slice(0, 3),
     minSeats: 4,
     maxSeats: 10,
@@ -43,7 +45,7 @@ async function main(): Promise<void> {
   step("Sample 2: payments waiting in the objection window");
   const waiting = await openGroup(factory, cast, {
     ...TERMS,
-    name: "Sample: payments under review",
+    name: "Sample group: payments to review",
     pilgrims: cast.pilgrims.slice(3),
     minSeats: 5,
     maxSeats: 5,
@@ -69,6 +71,17 @@ async function main(): Promise<void> {
     payment_id: hotel.value,
   });
   logTx("One pilgrim objects to the hotel deposit", objection.hash);
+
+  // The web form offers these funded accounts as example vendors.
+  const deployment = JSON.parse(await readFile(DEPLOYMENT, "utf8"));
+  const samples = {
+    airline: cast.airline.publicKey(),
+    hotel: cast.hotel.publicKey(),
+  };
+  await writeFile(
+    DEPLOYMENT,
+    `${JSON.stringify({ ...deployment, samples }, null, 2)}\n`,
+  );
 }
 
 main().catch((error: unknown) => {

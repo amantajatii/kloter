@@ -1,6 +1,7 @@
 import {
   Account,
   Address,
+  Asset,
   BASE_FEE,
   Contract,
   Networks,
@@ -52,7 +53,12 @@ async function read<T>(
   if (!sim.result) throw new Notice("No contract data returned.");
   return scValToNative(sim.result.retval);
 }
+/** Wrapped test XLM. Every funded testnet account already holds it. */
+export const testXlm = Asset.native().contractId(network);
+export const samples: { airline?: string; hotel?: string } =
+  "samples" in deployment ? (deployment.samples as object) : {};
 export async function token(id: string) {
+  if (id === testXlm) return { symbol: "XLM", d: 7 };
   const [symbol, d] = await Promise.all([
     read<string>(id, "symbol"),
     read<number>(id, "decimals"),
@@ -138,6 +144,40 @@ export async function vault(id: string, wallet: string) {
   }
   return { ...g, listed, person, payments, votes };
 }
+/** Prepares, signs and submits one call, then waits for the final result. */
+export async function submit(
+  address: string,
+  id: string,
+  method: string,
+  args: xdr.ScVal[],
+  sign: (transactionXdr: string) => Promise<string>,
+) {
+  const tx = build(await server.getAccount(address), id, method, args);
+  const sim = await server.simulateTransaction(tx);
+  if ("error" in sim) throw Error(sim.error);
+  const prepared = rpc.assembleTransaction(tx, sim).build();
+  const signed = await sign(prepared.toXDR());
+  const sent = await server.sendTransaction(
+    TransactionBuilder.fromXDR(signed, network),
+  );
+  if (!["PENDING", "DUPLICATE"].includes(sent.status))
+    throw new Notice(
+      "The network did not accept this. Check your balance and try again.",
+    );
+  const result = await server.pollTransaction(sent.hash, { attempts: 30 });
+  if (result.status === "FAILED")
+    throw new Notice("This did not go through. Refresh and try again.");
+  if (result.status !== "SUCCESS")
+    throw new Notice("Still waiting for the network. Refresh in a minute.");
+  return {
+    hash: sent.hash,
+    created:
+      method === "create_departure" && result.returnValue
+        ? String(scValToNative(result.returnValue))
+        : "",
+  };
+}
+export type Group = Awaited<ReturnType<typeof group>>;
 export type Vault = Awaited<ReturnType<typeof vault>>;
 export const amount = (n: bigint) => nativeToScVal(n, { type: "i128" });
 function record(fields: Record<string, xdr.ScVal>) {
