@@ -13,6 +13,7 @@
     "seed": "node scripts/seed.ts",
     "web": "npm run dev -w web",
     "deploy:testnet": "node scripts/deploy.ts",
+    "verify": "node scripts/verify.ts",
     "typecheck": "tsc -p . && npm run typecheck -w web",
     "test:web": "npm test -w web"
   },

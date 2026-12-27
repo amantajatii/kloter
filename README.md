@@ -74,6 +74,14 @@ npm run deploy:testnet  # deploy your own factory after make build
 npm run seed            # restore sample groups and funded example vendors
 ```
 
+To check that the live contracts were built from this code:
+
+```bash
+make build && npm run verify
+```
+
+It rebuilds both contracts and compares their hashes with the bytes on testnet. Use a Mac with an Apple chip, Rust 1.95.0 and Stellar CLI 30.1.0. On Linux the factory matches, but the compiler gives the vault different bytes, so CI runs this check on a Mac. Add a vault address after `npm run verify --` to check one group.
+
 No environment variables are required. Scripts accept `FACTORY_ID` and `RPC_URL`. Set `DEPLOYMENT_FILE` for both deploy and seed to keep a separate deployment record. The web app accepts `VITE_FACTORY` and `VITE_RPC_URL`.
 
 ## On testnet
@@ -118,6 +126,7 @@ An internal, AI-assisted review found and fixed ways to divert unspent money, co
 | `contracts/vault` | Rules for one departure, with tests |
 | `contracts/factory` | Creates and lists vaults |
 | `scripts` | Testnet deployment, demo and sample data |
+| `.github/workflows` | Tests, lint, builds and the live contract check on every push |
 | `web` | Public vault pages and wallet actions |
 | `docs/SPEC.md` | Design notes, in Indonesian |
 
