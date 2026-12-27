@@ -1,6 +1,7 @@
 import { Buffer } from "buffer";
 import { createRoot } from "react-dom/client";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Header, type Account } from "./Header";
 import { Home } from "./Home";
 import { Footer, Landing } from "./Landing";
 import { New } from "./New";
@@ -10,10 +11,11 @@ import { explain } from "./errors";
 import { openPractice, savedPractice, signPractice } from "./practice";
 import { SignIn, type SignInHandle } from "./SignIn";
 import { usePageMotion } from "./motion";
-import { short, type Call, type Session } from "./shared";
+import { type Call, type Session } from "./shared";
 import "@fontsource-variable/inter-tight";
 import "@fontsource/fragment-mono";
 import "./style.css";
+import "./header.css";
 import "./group.css";
 import "./wizard.css";
 import "./footer.css";
@@ -38,7 +40,6 @@ class Boundary extends Component<{ children: ReactNode }> {
   }
 }
 
-type Account = { address: string; kind: "practice" | "wallet" };
 type Toast = { tone: "busy" | "done" | "error"; text: string; hash?: string };
 
 function restore(): Account | null {
@@ -132,59 +133,14 @@ function App() {
   usePageMotion(main, onLanding ? "" : route);
   return (
     <>
-      <header className={onLanding ? "over" : ""}>
-        <nav aria-label="Main">
-          <a href="#/" className="brand">
-            <svg viewBox="0 0 32 32" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M1 30V14Q1 6 16 1Q31 6 31 14V30H24V15Q24 10 16 8Q8 10 8 15V30ZM12 30V16L16 12L20 16V30Z"
-              />
-            </svg>
-            Kloter
-          </a>
-          <div className="links">
-            <a href="#/how">How it works</a>
-            <a
-              href="#/app"
-              aria-current={route === "#/app" ? "page" : undefined}
-            >
-              Groups
-            </a>
-            <a
-              href="#/new"
-              aria-current={route === "#/new" ? "page" : undefined}
-            >
-              Start a group
-            </a>
-          </div>
-          {account ? (
-            <div className="account">
-              <span>
-                {account.kind === "practice" ? "Practice account" : "Wallet"}{" "}
-                <span className="address">{short(account.address)}</span>
-              </span>
-              <button
-                type="button"
-                className="quiet"
-                disabled={busy}
-                onClick={() => void signOut()}
-              >
-                Sign out
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="quiet"
-              disabled={busy}
-              onClick={session.signIn}
-            >
-              Sign in
-            </button>
-          )}
-        </nav>
-      </header>
+      <Header
+        route={route}
+        over={onLanding}
+        account={account}
+        busy={busy}
+        signIn={session.signIn}
+        signOut={() => void signOut()}
+      />
       <main ref={main} className={onLanding ? "wide" : ""}>
         <Boundary key={onLanding ? "landing" : route}>
           {route === "#/new" ? (

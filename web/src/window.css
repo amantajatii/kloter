@@ -5,9 +5,9 @@
 }
 .window-glass {
   padding: 0 14px 14px;
-  border: 1px solid rgb(255 255 255 / 0.2);
+  border: 1px solid rgb(var(--tone) / 0.2);
   border-radius: 9px;
-  background: rgb(20 12 9 / 0.55);
+  background: var(--glass);
   backdrop-filter: blur(24px);
 }
 .window-dots {
@@ -19,7 +19,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--ink);
 }
 .window-dots i + i {
   opacity: 0.5;
@@ -42,7 +42,7 @@
   height: 46px;
   padding-right: 18px;
   background: #000;
-  color: rgb(255 255 255 / 0.64);
+  color: rgb(var(--tone) / 0.64);
   font-size: 0.875rem;
 }
 .sheet-bar .on {

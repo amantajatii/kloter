@@ -288,6 +288,7 @@ export function useVerdictMotion(
       if (!root || outcome === "waiting" || !matchMedia(MOTION_OK).matches)
         return;
       const amount = root.querySelector<HTMLElement>(".review-amount")!;
+      const colors = getComputedStyle(root);
       const timeline = gsap.timeline();
       if (outcome === "stopped") {
         const start = amount.getBoundingClientRect();
@@ -304,8 +305,8 @@ export function useVerdictMotion(
             "li button",
             { backgroundColor: "#d92d43", color: "#ffffff" },
             {
-              backgroundColor: "#2a1a12",
-              color: "#ffffff",
+              backgroundColor: colors.getPropertyValue("--warm"),
+              color: colors.getPropertyValue("--ink"),
               duration: 0.3,
               stagger: 0.09,
               clearProps: "backgroundColor,color",

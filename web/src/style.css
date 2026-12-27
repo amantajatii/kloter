@@ -1,34 +1,84 @@
-:root {
+/* Night is the default. Some panels keep it on the light theme too. */
+:root,
+.next,
+.rail,
+.toast,
+.pass,
+.signin-stage,
+.arrive-photo,
+.sheet-bar,
+.rule-card.kloter {
   color-scheme: dark;
+  --dots: night;
+  --tone: 255 255 255;
   --ink: #fff;
-  --muted: rgb(255 255 255 / 0.72);
   --night: #08090b;
   --raised: #131417;
-  --accent: #ff6215;
+  --lift: #2c2d32;
+  --slate: #33343a;
+  --card: #1a1b1e;
+  --glass: rgb(20 12 9 / 0.55);
+  --warm: #2a1a12;
   --accent-text: #ff8345;
-  --glow: #fff28e;
+  --amber: #ffc46b;
+  --lemon: #fff28e;
   --danger: #ff6b7d;
-  --danger-fill: #c52439;
-  --panel: rgb(255 255 255 / 0.05);
-  --field: rgb(255 255 255 / 0.08);
-  --field-hover: rgb(255 255 255 / 0.13);
-  --rule: rgb(255 255 255 / 0.16);
+  --danger-soft: #321520;
+  --muted: rgb(var(--tone) / 0.72);
+  --panel: rgb(var(--tone) / 0.05);
+  --sheen: linear-gradient(
+    160deg,
+    rgb(var(--tone) / 0.09),
+    rgb(var(--tone) / 0.02)
+  );
+  --field: rgb(var(--tone) / 0.08);
+  --field-hover: rgb(var(--tone) / 0.13);
+  --rule: rgb(var(--tone) / 0.16);
+  --dusk: linear-gradient(#08090b, #7b3627 62.5%, #b16d3c);
+  --ember: linear-gradient(#08090b 30%, #4a2114);
   --hatch: repeating-linear-gradient(
     45deg,
-    rgb(255 255 255 / 0.2) 0 1px,
+    rgb(var(--tone) / 0.2) 0 1px,
     transparent 1px 9px
   );
+  color: var(--ink);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --dots: day;
+  --tone: 24 16 12;
+  --ink: #16110e;
+  --night: #faf8f5;
+  --raised: #fff;
+  --lift: #e8e3dc;
+  --slate: #d8d2ca;
+  --card: #fff;
+  --panel: #fff;
+  --sheen: linear-gradient(#fff, #fff);
+  --glass: rgb(255 255 255 / 0.5);
+  --warm: #ffe9dc;
+  --accent-text: #b53a00;
+  --amber: #875000;
+  --lemon: #f3cb3c;
+  --danger: #b3192f;
+  --danger-soft: #fde4e4;
+  --dusk: linear-gradient(#faf8f5, #ffcdb0 62.5%, #ff9c60);
+  --ember: linear-gradient(#faf8f5 30%, #ffc4a0);
+}
+:root {
+  --accent: #ff6215;
+  --glow: #fff28e;
+  --danger-fill: #c52439;
   --body: "Helvetica Neue", Arial, sans-serif;
 
   --mono: "Fragment Mono", ui-monospace, Menlo, monospace;
-  color: var(--ink);
   background: var(--night);
   font: 1.0625rem/1.5 var(--body);
   font-variant-numeric: tabular-nums;
   overflow-wrap: break-word;
   accent-color: var(--accent);
   caret-color: var(--accent);
-  scrollbar-color: #4a4b50 var(--night);
+  scrollbar-color: rgb(var(--tone) / 0.32) var(--night);
   -webkit-font-smoothing: antialiased;
 }
 body {
@@ -67,13 +117,6 @@ main,
   width: min(1480px, 100% - clamp(40px, 8vw, 128px));
   margin-inline: auto;
 }
-header nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 76px;
-}
 main {
   padding: 32px 0 64px;
   min-height: 70vh;
@@ -84,10 +127,6 @@ footer,
 }
 /* Type */
 h1,
-.brand {
-  font-family: var(--body);
-  letter-spacing: -0.03em;
-}
 h1 {
   font-size: 2.75rem;
   line-height: 1.05;
@@ -134,10 +173,6 @@ a {
   font-family: "Inter Tight Variable", sans-serif;
   font-weight: 500;
 }
-.brand svg {
-  width: 24px;
-  color: var(--accent);
-}
 .icon {
   width: 0.9em;
   height: 0.9em;
@@ -180,7 +215,7 @@ button,
 }
 .quiet {
   background: transparent;
-  border-color: rgb(255 255 255 / 0.3);
+  border-color: rgb(var(--tone) / 0.3);
   color: var(--ink);
 }
 .quiet:hover:not(:disabled) {
@@ -196,28 +231,6 @@ button:disabled {
 :focus-visible {
   outline: 3px solid var(--accent-text);
   outline-offset: 2px;
-}
-.links {
-  display: flex;
-  gap: 28px;
-}
-.links a {
-  font-weight: 500;
-  text-decoration: none;
-  color: rgb(255 255 255 / 0.76);
-}
-.links a:hover,
-.links a[aria-current] {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
-}
-/* Account */
-.account {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 0.9375rem;
 }
 /* Group list */
 .intro {
@@ -259,11 +272,7 @@ button:disabled {
   gap: 0;
   min-height: 0;
   border: 1px solid var(--rule);
-  background: linear-gradient(
-    160deg,
-    rgb(255 255 255 / 0.09),
-    rgb(255 255 255 / 0.02)
-  );
+  background: var(--sheen);
 }
 .row:hover {
   translate: 0 -2px;
@@ -277,7 +286,7 @@ button:disabled {
   display: block;
   height: 6px;
   margin-bottom: 6px;
-  background: rgb(255 255 255 / 0.12);
+  background: rgb(var(--tone) / 0.12);
   overflow: hidden;
 }
 .seatbar > span {
@@ -312,7 +321,7 @@ button:disabled {
   top: 20px;
   padding: 28px;
   color: #fff;
-  border: 1px solid rgb(255 255 255 / 0.24);
+  border: 1px solid rgb(var(--tone) / 0.24);
   background: linear-gradient(160deg, #26272b, #111215);
 }
 .next > * + *,
@@ -346,7 +355,7 @@ button:disabled {
   display: flex;
   height: 28px;
   overflow: hidden;
-  background: rgb(255 255 255 / 0.12);
+  background: rgb(var(--tone) / 0.12);
 }
 .fill {
   flex-basis: 0;
@@ -358,10 +367,14 @@ button:disabled {
   background: repeating-linear-gradient(135deg, #ffc46b 0 5px, #8a5a1c 5px 7px);
 }
 .f2 {
-  background: #fff;
+  background: var(--ink);
 }
 .f3 {
-  background: repeating-linear-gradient(135deg, #fff 0 1px, #33343a 1px 6px);
+  background: repeating-linear-gradient(
+    135deg,
+    var(--ink) 0 1px,
+    var(--slate) 1px 6px
+  );
 }
 .legend {
   margin: 12px 0;
@@ -400,7 +413,7 @@ button:disabled {
   font-weight: 600;
 }
 .p0 {
-  color: #ffc46b;
+  color: var(--amber);
 }
 .p1 {
   color: var(--accent-text);
@@ -463,7 +476,7 @@ select {
   min-height: 46px;
   margin-top: 6px;
   padding: 9px 12px;
-  border: 1px solid rgb(255 255 255 / 0.3);
+  border: 1px solid rgb(var(--tone) / 0.3);
   background: var(--field);
   color: var(--ink);
   font: inherit;
@@ -509,8 +522,8 @@ legend {
   margin-bottom: 20px;
   padding: 14px 20px;
   border: 1px solid var(--danger);
-  background: #2a1218;
-  color: #fff;
+  background: var(--danger-soft);
+  color: var(--ink);
 }
 .skeleton {
   height: 56px;
@@ -550,7 +563,7 @@ legend {
 }
 .toast button {
   background: transparent;
-  border-color: rgb(255 255 255 / 0.5);
+  border-color: rgb(var(--tone) / 0.5);
   color: #fff;
 }
 .toast :focus-visible {
@@ -580,7 +593,7 @@ dialog::backdrop {
   height: 212px;
   overflow: hidden;
   position: relative;
-  background: linear-gradient(#08090b, #7b3627 62%, #b16d3c);
+  background: var(--dusk);
 }
 .pass {
   display: grid;
@@ -591,7 +604,7 @@ dialog::backdrop {
   padding: 20px 22px 32px;
   color: #fff;
   position: relative;
-  border: 1px solid rgb(255 255 255 / 0.24);
+  border: 1px solid rgb(var(--tone) / 0.24);
   background: #131417;
 }
 .pass-name {
@@ -618,7 +631,7 @@ dialog::backdrop {
   width: 44px;
   padding: 0;
   color: var(--ink);
-  background: #08090b;
+  background: var(--night);
 }
 .signin-close svg {
   width: 18px;
@@ -649,12 +662,6 @@ dialog::backdrop {
 .signin-wallet:hover:not(:disabled) {
   background: var(--field);
 }
-header {
-  border-bottom: 1px solid var(--rule);
-}
-.links a:is(:hover, [aria-current]) {
-  color: var(--ink);
-}
 .primary svg,
 .button svg {
   width: 14px;
@@ -673,7 +680,7 @@ select option {
 }
 .hatch {
   height: 40px;
-  border-block: 1px solid rgb(255 255 255 / 0.2);
+  border-block: 1px solid rgb(var(--tone) / 0.2);
   background: var(--hatch);
 }
 /* A label that rolls over on hover */
@@ -730,16 +737,6 @@ select option {
     margin-top: 16px;
     text-align: center;
   }
-  .links a:not(:nth-child(2)) {
-    display: none;
-  }
-  .account > span {
-    font-size: 0.8125rem;
-    line-height: 1.3;
-  }
-  .account .address {
-    display: block;
-  }
   .pair,
   .facts > div {
     grid-template-columns: minmax(0, 1fr);
@@ -758,16 +755,6 @@ select option {
   }
 }
 @media (max-width: 460px) {
-  header nav,
-  .account {
-    gap: 10px;
-  }
-  .account > span {
-    display: none;
-  }
-  header nav button {
-    padding-inline: 16px;
-  }
 }
 .hero .hatch {
   position: relative;
@@ -778,7 +765,7 @@ select option {
   position: absolute;
   inset: -7px -6px auto;
   height: 13px;
-  --mark: linear-gradient(#fff 0 0);
+  --mark: linear-gradient(var(--ink) 0 0);
   background:
     var(--mark) left center/13px 1px,
     var(--mark) 6px center/1px 13px,
