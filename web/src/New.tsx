@@ -1,415 +1,158 @@
-import {
-  useId,
-  useState,
-  type InputHTMLAttributes,
-  type ReactNode,
-} from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { StrKey } from "@stellar/stellar-sdk";
-import { encode, factory, samples, testXlm, token } from "./chain";
+import { encode, factory, token } from "./chain";
+import { money, now, validate } from "./domain";
 import {
-  categories,
-  money,
-  now,
-  parse,
-  sum,
-  validate,
-  type Config,
-} from "./domain";
+  exampleDraft,
+  firstProblem,
+  stepErrors,
+  STEPS,
+  toConfig,
+  type Draft,
+} from "./draft";
+import { useStepMotion } from "./motion";
 import { useRead, type Session } from "./shared";
+import { STEP_VIEWS } from "./steps";
 
-const DAY_MS = 86_400_000;
-const UNITS = [
-  ["Minutes", 60],
-  ["Hours", 3600],
-  ["Days", 86400],
-] as const;
-
-type Cost = { key: number; category: number; vendor: string; cap: string };
-
-const seconds = (local: string) =>
-  BigInt(Math.floor(Date.parse(local) / 1000) || 0);
-
-function localTime(daysAhead: number) {
-  const date = new Date(Date.now() + daysAhead * DAY_MS);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    .toISOString()
-    .slice(0, 16);
-}
-
-/** A one-seat group, so a single visitor can walk through every step alone. */
-const example = () => ({
-  name: "My practice group",
-  token: testXlm,
-  price: "100",
-  fee: "10",
-  min: "1",
-  max: "5",
-  join: localTime(7),
-  period: "2",
-  unit: "60",
-  settle: localTime(30),
-});
-
-const exampleCosts = (): Cost[] => [
-  { key: 0, category: 0, vendor: samples.airline ?? "", cap: "50" },
-  { key: 1, category: 1, vendor: samples.hotel ?? "", cap: "40" },
-];
-
-function Field({
-  label,
-  help,
-  error,
-  children,
-}: {
-  label: string;
-  help?: string;
-  error?: string;
-  children: (props: {
-    id: string;
-    "aria-invalid": boolean;
-    "aria-describedby": string;
-  }) => ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      {children({
-        id,
-        "aria-invalid": !!error,
-        "aria-describedby": id + "-help",
-      })}
-      <p id={id + "-help"} className={error ? "help bad" : "help"}>
-        {error ?? help}
-      </p>
-    </div>
-  );
-}
+const LAST = STEPS.length - 1;
 
 export function New({ account, busy, run, signIn }: Session) {
-  const [f, set] = useState(example);
-  const [costs, change] = useState(exampleCosts);
+  const [draft, setDraft] = useState(exampleDraft);
+  const [step, setStep] = useState(0);
+  const [reached, reach] = useState(0);
   const [checked, check] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useStepMotion(panel, step, heading);
+
   const asset = useRead(
     () =>
-      StrKey.isValidContract(f.token) ? token(f.token) : Promise.resolve(null),
-    f.token,
+      StrKey.isValidContract(draft.token)
+        ? token(draft.token)
+        : Promise.resolve(null),
+    draft.token,
   );
   const d = asset.value?.d ?? 7;
   const symbol = asset.value?.symbol ?? "";
-  const numeric = (s: string) => parse(s.trim(), d) ?? -1n;
-  const config: Config = {
-    name: f.name,
-    operator: account,
-    token: f.token.trim(),
-    price: numeric(f.price),
-    operator_fee: numeric(f.fee),
-    min_seats: Number(f.min),
-    max_seats: Number(f.max),
-    join_deadline: seconds(f.join),
-    settle_deadline: seconds(f.settle),
-    objection_period:
-      BigInt(/^\d{1,6}$/.test(f.period) ? f.period : 0) * BigInt(f.unit),
-    budget: costs.map((r) => ({
-      category: r.category,
-      vendor: r.vendor.trim(),
-      cap_per_seat: numeric(r.cap),
-    })),
-  };
-  const found = validate(config, now());
-  const errors = checked ? found : {};
-  const left = config.price - config.operator_fee - sum(config.budget);
-  const amountsValid =
-    config.price > 0n &&
-    config.operator_fee >= 0n &&
-    config.budget.every((b) => b.cap_per_seat >= 0n);
-  const input =
-    (key: keyof typeof f, extra: InputHTMLAttributes<HTMLInputElement> = {}) =>
-    (props: object) => (
-      <input
-        {...extra}
-        {...props}
-        value={f[key]}
-        onChange={(e) => set({ ...f, [key]: e.target.value })}
-      />
-    );
-  const update = (key: number, patch: Partial<Cost>) =>
-    change(costs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const unused = categories.findIndex(
-    (_, i) => !costs.some((r) => r.category === i),
-  );
+  const config = toConfig(draft, account, d);
+  const problems = validate(config, now());
+  const errors = checked ? stepErrors(step, problems, draft) : {};
+  const View = STEP_VIEWS[step];
+  const { title, hint } = STEPS[step];
 
-  const parts = [
-    ...config.budget.map((b, i) => ({
-      key: String(costs[i].key),
-      label: categories[b.category],
-      value: b.cap_per_seat,
-    })),
-    { key: "fee", label: "Your fee", value: config.operator_fee },
-  ].filter((part) => part.value > 0n);
-  const date = (local: string) =>
-    local
-      ? new Date(local).toLocaleDateString("en-GB", { dateStyle: "medium" })
-      : "Not set";
+  function go(to: number) {
+    check(false);
+    setStep(to);
+    reach((furthest) => Math.max(furthest, to));
+  }
+
+  function next() {
+    if (Object.keys(stepErrors(step, problems, draft)).length)
+      return check(true);
+    if (step < LAST) return go(step + 1);
+    if (!account) return signIn();
+    // Dates can expire and the account can change while the form is open.
+    const broken = firstProblem(problems, draft);
+    if (broken >= 0) {
+      go(broken);
+      return check(true);
+    }
+    if (asset.value)
+      run("Your group is ready.", factory, "create_departure", encode(config));
+  }
 
   return (
-    <>
-      <a className="back" href="#/app">
-        All groups
-      </a>
-      <h1>Start a group</h1>
-      <p className="outlook">
-        Everything is filled in with a working example. Change what you like, or
-        create it as it is.
-      </p>
-      <form
-        className="builder"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          check(true);
-          if (!account) return signIn();
-          if (asset.value && !Object.keys(found).length)
-            run(
-              "Your group is ready.",
-              factory,
-              "create_departure",
-              encode(config),
-            );
-        }}
-      >
-        <div className="panels">
-          <fieldset className="panel" disabled={busy}>
-            <legend>Who is going</legend>
-            <Field label="Group name" error={errors.name}>
-              {input("name")}
-            </Field>
-            <div className="pair">
-              <Field label="At least" error={errors.seats}>
-                {input("min", { type: "number", min: 1, max: 500 })}
-              </Field>
-              <Field label="At most" help="Pilgrims in this group">
-                {input("max", { type: "number", min: 1, max: 500 })}
-              </Field>
-            </div>
-          </fieldset>
-
-          <fieldset className="panel" disabled={busy}>
-            <legend>When</legend>
-            <div className="pair">
-              <Field label="Join until" error={errors.join}>
-                {input("join", { type: "datetime-local" })}
-              </Field>
-              <Field
-                label="Departure confirmed by"
-                help="After this, unspent money goes back"
-                error={errors.settle}
-              >
-                {input("settle", { type: "datetime-local" })}
-              </Field>
-            </div>
-            <Field
-              label="Time to object to each payment"
-              help="Two minutes is for trying it out. Use days for a real trip."
-              error={errors.objection}
-            >
-              {(props) => (
-                <div className="joined">
-                  <input
-                    {...props}
-                    type="number"
-                    min={1}
-                    value={f.period}
-                    onChange={(e) => set({ ...f, period: e.target.value })}
-                  />
-                  <select
-                    aria-label="Unit of time"
-                    value={f.unit}
-                    onChange={(e) => set({ ...f, unit: e.target.value })}
-                  >
-                    {UNITS.map(([name, size]) => (
-                      <option key={name} value={size}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </Field>
-            <details open={!!errors.token || undefined}>
-              <summary>Use a different token</summary>
-              <Field
-                label="Token contract address"
-                help="The example uses test XLM, which every practice account has."
-                error={errors.token ?? (asset.error || undefined)}
-              >
-                {input("token", { spellCheck: false, autoComplete: "off" })}
-              </Field>
-            </details>
-          </fieldset>
-
-          <fieldset className="panel" disabled={busy}>
-            <legend>What one pilgrim pays for</legend>
-            <div className="pair">
-              <Field
-                label={symbol ? `Price in ${symbol}` : "Price"}
-                error={errors.price}
-              >
-                {input("price", { inputMode: "decimal" })}
-              </Field>
-              <Field
-                label="Your fee"
-                help="Paid last, after departure"
-                error={errors.fee}
-              >
-                {input("fee", { inputMode: "decimal" })}
-              </Field>
-            </div>
-            <div className="costlist" role="group" aria-label="Spending limits">
-              <div className="costhead" aria-hidden="true">
-                <span>Cost</span>
-                <span>Limit</span>
-                <span>Paid to this Stellar address</span>
-              </div>
-              {costs.map((r) => (
-                <div className="cost" key={r.key}>
-                  <select
-                    aria-label="Cost"
-                    value={r.category}
-                    onChange={(e) =>
-                      update(r.key, { category: Number(e.target.value) })
-                    }
-                  >
-                    {categories.map((name, i) => (
-                      <option key={name} value={i}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    aria-label={`Limit for ${categories[r.category]}`}
-                    inputMode="decimal"
-                    value={r.cap}
-                    onChange={(e) => update(r.key, { cap: e.target.value })}
-                  />
-                  <input
-                    aria-label={`Vendor address for ${categories[r.category]}`}
-                    className="address"
-                    spellCheck={false}
-                    autoComplete="off"
-                    placeholder="G…"
-                    value={r.vendor}
-                    onChange={(e) => update(r.key, { vendor: e.target.value })}
-                  />
-                  <button
-                    type="button"
-                    className="remove"
-                    disabled={costs.length === 1}
-                    aria-label={`Remove ${categories[r.category]}`}
-                    onClick={() => change(costs.filter((x) => x !== r))}
-                  >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path
-                        d="m4 4 8 8m0-8-8 8"
-                        stroke="currentColor"
-                        strokeWidth="1.75"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              ))}
-            </div>
-            {errors.budget && (
-              <p className="help bad" role="alert">
-                {errors.budget}
-              </p>
-            )}
-            {unused >= 0 && (
-              <button
-                type="button"
-                className="add"
-                onClick={() =>
-                  change([
-                    ...costs,
-                    {
-                      key: Math.max(...costs.map((r) => r.key)) + 1,
-                      category: unused,
-                      vendor: "",
-                      cap:
-                        amountsValid && left > 0n
-                          ? money(left, d).replaceAll(",", "")
-                          : "",
-                    },
-                  ])
-                }
-              >
-                Add another cost
-              </button>
-            )}
-          </fieldset>
+    <form
+      className="wizard"
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        next();
+      }}
+    >
+      <aside className="rail">
+        <div className="rail-head">
+          <h1 ref={heading} tabIndex={-1}>
+            {title}
+          </h1>
+          <p>{hint}</p>
         </div>
-
-        <aside className="slip" aria-label="Summary">
-          <h2>
-            <bdi>{f.name.trim() || "Unnamed group"}</bdi>
-          </h2>
-          <p className="slip-price">
-            {config.price > 0n ? money(config.price, d) : "0"}{" "}
-            <bdi>{symbol}</bdi>
-          </p>
-          <p>for each pilgrim</p>
-          <div className="slip-bar" aria-hidden="true">
-            {parts.map((part, i) => (
-              <span
-                key={part.key}
-                className={"p" + (i % 4)}
-                style={{
-                  flexGrow: Number(
-                    (part.value * 1000n) /
-                      (config.price > 0n ? config.price : 1n),
-                  ),
-                }}
-              />
-            ))}
-          </div>
-          <ul>
-            {parts.map((part, i) => (
-              <li key={part.key}>
-                <span>
-                  <i className={"p" + (i % 4)} aria-hidden="true" />
-                  {part.label}
-                </span>
-                {money(part.value, d)}
+        <ol
+          style={{ "--done": step / LAST } as CSSProperties}
+          aria-label="Steps"
+        >
+          {STEPS.map((item, i) => {
+            const answer =
+              i !== step && i <= reached ? item.answer(draft, symbol) : "";
+            const state = i === step ? "current" : i < step ? "done" : "";
+            return (
+              <li key={item.label} className={state}>
+                <button
+                  type="button"
+                  disabled={busy || i > reached}
+                  aria-current={i === step ? "step" : undefined}
+                  onClick={() => go(i)}
+                >
+                  <span className="dot" aria-hidden="true" />
+                  <span className="rail-label">{item.label}</span>
+                  {answer && <span className="rail-answer">{answer}</span>}
+                </button>
               </li>
-            ))}
-          </ul>
-          <p
-            aria-live="polite"
-            className={amountsValid && left === 0n ? "sum ok" : "sum bad"}
+            );
+          })}
+        </ol>
+        <a className="rail-exit" href="#/app">
+          Leave without saving
+        </a>
+      </aside>
+
+      <div className="stage" ref={panel}>
+        <fieldset className="stage-body" disabled={busy} key={step}>
+          <legend className="sr">{title}</legend>
+          <View
+            draft={draft}
+            config={config}
+            symbol={symbol}
+            d={d}
+            errors={errors}
+            tokenError={asset.error}
+            edit={(patch: Partial<Draft>) => setDraft({ ...draft, ...patch })}
+          />
+        </fieldset>
+        <div className="stage-foot">
+          {step > 0 && (
+            <button
+              type="button"
+              className="quiet"
+              disabled={busy}
+              onClick={() => go(step - 1)}
+            >
+              Back
+            </button>
+          )}
+          <button
+            className="primary"
+            disabled={busy || (step === LAST && !asset.value)}
           >
-            {!amountsValid
-              ? "Fill in every amount."
-              : left === 0n
-                ? "Adds up to the price."
-                : left > 0n
-                  ? `${money(left, d)} ${symbol} not assigned yet.`
-                  : `${money(-left, d)} ${symbol} over the price.`}
-          </p>
-          <p className="slip-dates">
-            Join until {date(f.join)}. Depart by {date(f.settle)}.
-          </p>
-          {checked && Object.keys(found).length > 0 && (
-            <p className="help bad" role="alert">
-              Some details need fixing. They are marked in the form.
+            {step < LAST
+              ? "Next"
+              : account
+                ? "Create the group"
+                : "Sign in to create"}
+          </button>
+          {step === 0 && (
+            <p className="help">
+              A working example is filled in. You can press Next all the way.
             </p>
           )}
-          <button className="primary" disabled={busy || !asset.value}>
-            {account ? "Create the group" : "Sign in to create"}
-          </button>
-          <p className="help">Nothing can be changed after this.</p>
-        </aside>
-      </form>
-    </>
+          {step === LAST && config.price > 0n && (
+            <p className="help">
+              Up to {money(config.price * BigInt(config.max_seats || 0), d)}{" "}
+              {symbol} in this vault.
+            </p>
+          )}
+        </div>
+      </div>
+    </form>
   );
 }

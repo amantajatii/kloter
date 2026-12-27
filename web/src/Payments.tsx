@@ -13,7 +13,7 @@ export function Payments({ v, account, busy, run }: Session & { v: Vault }) {
     (a, b) => a.status - b.status || b.id - a.id,
   );
   return (
-    <section>
+    <section className="block">
       <h2>Payments to vendors</h2>
       <ul className="payments">
         {ordered.map((p) => {

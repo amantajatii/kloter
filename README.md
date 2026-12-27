@@ -52,7 +52,7 @@ npm run web
 Open the address it prints. The landing page explains the idea and lets you stop a sample payment; the app is under **Groups**. To try every step yourself in a few minutes:
 
 1. Choose **Start a group**, then sign in with a **practice account**. The app creates a testnet account in your browser and fills it with test money. There is nothing to install.
-2. Create the example group as it is, pay for the only seat it needs, and confirm the trip.
+2. Press **Next** through the five steps to create the example group, deposit the price of the one seat it needs, and confirm the trip.
 3. Propose a payment, object to it, and take your refund.
 
 You can also use your own Varial (formerly Freighter) wallet set to Testnet. Group pages can be read without signing in.
@@ -90,9 +90,10 @@ No environment variables are required. Optional overrides: `FACTORY_ID` and `RPC
 - **Votes can be bought.** An operator could buy seats in its own group. Each one costs a full seat price, but a majority would control the outcome.
 - **Departure is decided by votes, not proof.** Pilgrims should confirm only after they have left, because confirming also releases unspent budget to the operator. If most pilgrims never vote, an honest operator loses its fee.
 - **A vault cannot be fixed.** With no admin and no upgrades, a bug in a live vault would stay there.
+- **Two groups created in the same few seconds compete for one number.** The factory numbers its vaults, so the later transaction fails without moving money. The app and scripts prepare it again automatically.
 - **Evidence is only a file hash.** The app does not store or check the invoice.
 - **Practice accounts are for testing only.** Their key is kept in the browser's local storage.
-- **Signing with a browser wallet has not been tested yet.** Every other web step was tested with a practice account, except paying a vendor and confirming departure, which the demo script covers.
+- **Signing with a browser wallet has not been tested yet.** Every step in the web app has been run on testnet with a practice account.
 
 ## Code
 

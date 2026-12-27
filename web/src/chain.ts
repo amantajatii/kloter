@@ -41,21 +41,33 @@ export function build(
     .setTimeout(120)
     .build();
 }
+const CATCH_UP_TRIES = 12;
+const CATCH_UP_MS = 600;
+/** Ledger of this visitor's newest transaction; older answers are stale. */
+let newestLedger = 0;
+
 async function read<T>(
   id: string,
   method: string,
   ...args: xdr.ScVal[]
 ): Promise<T> {
-  const sim = await server.simulateTransaction(
-    build(new Account(contract.NULL_ACCOUNT, "0"), id, method, args),
-  );
-  if ("error" in sim) throw Error(sim.error);
-  if (!sim.result) throw new Notice("No contract data returned.");
-  return scValToNative(sim.result.retval);
+  for (let i = 1; ; i += 1) {
+    const sim = await server.simulateTransaction(
+      build(new Account(contract.NULL_ACCOUNT, "0"), id, method, args),
+    );
+    // The public RPC runs several nodes, and some lag behind the others.
+    if (sim.latestLedger < newestLedger && i < CATCH_UP_TRIES) {
+      await new Promise((resolve) => setTimeout(resolve, CATCH_UP_MS));
+      continue;
+    }
+    if ("error" in sim) throw Error(sim.error);
+    if (!sim.result) throw new Notice("No contract data returned.");
+    return scValToNative(sim.result.retval);
+  }
 }
 /** Wrapped test XLM. Every funded testnet account already holds it. */
 export const testXlm = Asset.native().contractId(network);
-export const samples: { airline?: string; hotel?: string } =
+export const samples: { airline?: string; hotel?: string; groups?: string[] } =
   "samples" in deployment ? (deployment.samples as object) : {};
 export async function token(id: string) {
   if (id === testXlm) return { symbol: "XLM", d: 7 };
@@ -143,8 +155,11 @@ export async function vault(id: string, wallet: string) {
   }
   return { ...g, listed, person, payments, votes };
 }
+const CREATE = "create_departure";
+const CREATE_ATTEMPTS = 4;
+
 /** Prepares, signs and submits one call, then waits for the final result. */
-export async function submit(
+async function attempt(
   address: string,
   id: string,
   method: string,
@@ -164,17 +179,30 @@ export async function submit(
       "The network did not accept this. Check your balance and try again.",
     );
   const result = await server.pollTransaction(sent.hash, { attempts: 30 });
-  if (result.status === "FAILED")
-    throw new Notice("This did not go through. Refresh and try again.");
-  if (result.status !== "SUCCESS")
+  if (result.status === "NOT_FOUND")
     throw new Notice("Still waiting for the network. Refresh in a minute.");
-  return {
-    hash: sent.hash,
-    created:
-      method === "create_departure" && result.returnValue
+  return { hash: sent.hash, result };
+}
+
+/**
+ * The factory numbers its vaults, so two groups created in the same ledger
+ * prepare for the same number and the later one fails without any effect.
+ * Preparing it again picks up the next number.
+ */
+export async function submit(...call: Parameters<typeof attempt>) {
+  const [, , method] = call;
+  const attempts = method === CREATE ? CREATE_ATTEMPTS : 1;
+  for (let i = 0; i < attempts; i += 1) {
+    const { hash, result } = await attempt(...call);
+    if (result.status !== "SUCCESS") continue;
+    newestLedger = Math.max(newestLedger, result.ledger);
+    const created =
+      method === CREATE && result.returnValue
         ? String(scValToNative(result.returnValue))
-        : "",
-  };
+        : "";
+    return { hash, created };
+  }
+  throw new Notice("This did not go through. Refresh and try again.");
 }
 export type Group = Awaited<ReturnType<typeof group>>;
 export type Vault = Awaited<ReturnType<typeof vault>>;

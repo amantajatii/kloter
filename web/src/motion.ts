@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useRef, type RefObject } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -558,5 +558,54 @@ export function useDialogMotion(
         );
     },
     { scope, dependencies: [opened], revertOnUpdate: true },
+  );
+}
+
+/** Slides the next question in from the side the visitor is heading to. */
+export function useStepMotion(
+  scope: RefObject<HTMLElement | null>,
+  step: number,
+  heading: RefObject<HTMLElement | null>,
+) {
+  const previous = useRef(step);
+  useGSAP(
+    () => {
+      const from = previous.current;
+      previous.current = step;
+      if (from === step) return;
+      heading.current?.focus({ preventScroll: true });
+      if (scope.current && scope.current.getBoundingClientRect().top < 0)
+        window.scrollTo({ top: 0 });
+      if (!matchMedia(MOTION_OK).matches) return;
+      const side = step > from ? 1 : -1;
+      const items = gsap.utils.toArray<HTMLElement>(
+        ".stage-body > :not(legend), .card, .limits > li, .ticket dl > div",
+        scope.current,
+      );
+      gsap
+        .timeline({ defaults: { ease: "expo.out" } })
+        .from(".stage-body", { x: 90 * side, duration: 0.75 })
+        .from(
+          items,
+          {
+            autoAlpha: 0,
+            y: 18,
+            filter: "blur(8px)",
+            duration: 0.55,
+            stagger: { amount: 0.28 },
+            clearProps: "all",
+          },
+          0,
+        );
+      if (heading.current?.parentElement)
+        gsap.from(heading.current.parentElement.children, {
+          y: 22,
+          autoAlpha: 0,
+          duration: 0.6,
+          stagger: 0.06,
+          ease: "expo.out",
+        });
+    },
+    { scope, dependencies: [step], revertOnUpdate: true },
   );
 }

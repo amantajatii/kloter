@@ -13,46 +13,88 @@ import {
 } from "./domain";
 import { Confirm, type Session } from "./shared";
 
-type Props = Session & { v: Vault };
+type Props = Session & {
+  v: Vault;
+  /** The amount being typed; kept here so signing in does not reset it. */
+  typed: string | null;
+  type: (amount: string | null) => void;
+};
 
-function Deposit({ v, account, busy, run }: Props) {
+const PARTS = [
+  ["Full seat", 1n],
+  ["Half", 2n],
+  ["A quarter", 4n],
+] as const;
+
+/** Works before signing in too: the button then opens the sign-in dialog. */
+function Deposit({ v, account, busy, run, signIn, typed, type }: Props) {
   const { c, d, symbol, id } = v;
-  const due = c.price - (v.person?.deposited ?? 0n);
-  const [input, edit] = useState(() => money(due, d).replaceAll(",", ""));
+  const paid = v.person?.deposited ?? 0n;
+  const due = c.price - paid;
+  const plain = (amount: bigint) => money(amount, d).replaceAll(",", "");
+  const input = typed ?? plain(due);
   const n = parse(input.trim(), d);
   const valid = n !== null && n > 0n && n <= due;
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid)
-          run(
-            "Your deposit is in the vault.",
-            id,
-            "deposit",
-            addr(account),
-            amount(n),
-          );
+        if (!valid) return;
+        if (!account) return signIn();
+        type(null);
+        run(
+          `${money(n, d)} ${symbol} is in the vault.`,
+          id,
+          "deposit",
+          addr(account),
+          amount(n),
+        );
       }}
     >
       <label>
-        Amount in {symbol}
-        <input
-          inputMode="decimal"
-          value={input}
-          aria-invalid={!valid}
-          aria-describedby="deposit-help"
-          onChange={(e) => edit(e.target.value)}
-        />
+        How much do you want to deposit?
+        <span className="money-input">
+          <input
+            inputMode="decimal"
+            value={input}
+            aria-invalid={!valid}
+            aria-describedby="deposit-help"
+            onChange={(e) => type(e.target.value)}
+          />
+          <bdi>{symbol}</bdi>
+        </span>
       </label>
-      <p id="deposit-help" className={valid ? "help" : "help bad"}>
-        {valid
-          ? "Pay the full seat, or a part now and the rest later."
-          : `Enter an amount up to ${money(due, d)}.`}
-      </p>
+      <div className="parts" role="group" aria-label="Quick amounts">
+        {PARTS.map(([name, divisor]) => {
+          const value = due / divisor;
+          return (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={n === value}
+              onClick={() => type(plain(value))}
+            >
+              {name === "Full seat" && paid > 0n ? "All that is left" : name}
+            </button>
+          );
+        })}
+      </div>
       <button className="primary" disabled={busy || !valid}>
-        {n === due ? "Pay for my seat" : "Pay this part"}
+        {valid ? (
+          <>
+            Deposit {money(n, d)} <bdi>{symbol}</bdi>
+          </>
+        ) : (
+          "Enter an amount"
+        )}
       </button>
+      <p id="deposit-help" className={valid ? "help" : "help bad"}>
+        {!valid
+          ? `Enter an amount up to ${money(due, d)}.`
+          : n === due
+            ? "This pays for your seat in full."
+            : `${money(due - n, d)} ${symbol} left to pay after this. You get a seat once it is paid in full.`}
+      </p>
     </form>
   );
 }
@@ -172,13 +214,7 @@ function PilgrimPart(props: Props) {
         You have paid {paid} of {price} <bdi>{symbol}</bdi>.
       </>
     );
-  else if (a.deposit)
-    text = (
-      <>
-        A seat costs {price} <bdi>{symbol}</bdi>. You can take it all back until
-        the trip is confirmed.
-      </>
-    );
+  else if (a.deposit) text = "You have not paid yet.";
   else if (s.status === 0 && s.fully_paid >= c.max_seats)
     text = "All seats in this group are taken.";
   else if (account !== c.operator)
@@ -187,7 +223,7 @@ function PilgrimPart(props: Props) {
   return (
     <>
       {text && <p>{text}</p>}
-      {a.deposit && <Deposit key={String(p.deposited)} {...props} />}
+      {a.deposit && <Deposit {...props} />}
       {a.claim && (
         <button
           type="button"
@@ -273,31 +309,38 @@ function OperatorPart(props: Props) {
   );
 }
 
-export function NextStep(props: Props) {
+export function NextStep(input: Session & { v: Vault }) {
+  const [typed, type] = useState<string | null>(null);
+  const props = { ...input, typed, type };
   const { v, account, busy, run, signIn } = props;
-  const { c, s } = v;
+  const { c, s, d, symbol } = v;
   const t = now();
+  const canJoin =
+    s.status === 0 && t < c.join_deadline && s.fully_paid < c.max_seats;
   const canRefund =
     (s.status === 0 && t >= c.join_deadline) ||
     (s.status === 1 && t >= c.settle_deadline);
   return (
     <aside className="next" aria-labelledby="next-title">
       <h2 id="next-title">
-        {account
-          ? "Your next step"
-          : s.status === 0
-            ? "Join this group"
-            : "Take part"}
+        {account ? "Your next step" : canJoin ? "Join this group" : "Take part"}
       </h2>
-      {!account && (
+      {canJoin && (
+        <p className="seat-price">
+          {money(c.price, d)} <bdi>{symbol}</bdi>
+          <span>for one seat</span>
+        </p>
+      )}
+      {!account && canJoin && <Deposit {...props} />}
+      {!account && !canJoin && (
         <>
           <p>
-            {s.status === 0
-              ? `A seat costs ${money(c.price, v.d)} ${v.symbol}. Try it with a practice account. No real money is involved.`
-              : "Sign in to see your seat, object to a payment or take a refund."}
+            {s.status === 1
+              ? "Sign in to see your seat and object to a payment."
+              : "Sign in to see your seat and take back what is yours."}
           </p>
           <button type="button" className="primary" onClick={signIn}>
-            {s.status === 0 ? "Join" : "Sign in"}
+            Sign in
           </button>
         </>
       )}
@@ -315,6 +358,11 @@ export function NextStep(props: Props) {
             Start refunds
           </button>
         </div>
+      )}
+      {canJoin && (
+        <p className="assurance">
+          You can take all of it back until the operator confirms the trip.
+        </p>
       )}
     </aside>
   );

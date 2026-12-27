@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
-import { departures, group, membership, type Group } from "./chain";
-import { money, now, statuses, when } from "./domain";
+import { departures, group, membership, samples, type Group } from "./chain";
+import { duration, money, now } from "./domain";
+import { Badge, TestMode } from "./parts";
 import { useBarMotion } from "./motion";
 import { ReadError, Skeleton, useRead, type Session } from "./shared";
 
@@ -8,14 +9,19 @@ const PAGE_SIZE = 12;
 
 function nextDate({ c, s }: Group) {
   const t = now();
+  const left = (end: bigint) =>
+    duration(end - t)
+      .split(" ")
+      .slice(0, 2)
+      .join(" ");
   if (s.status === 0)
     return t < c.join_deadline
-      ? "Join by " + when(c.join_deadline)
-      : "Joining closed. Deposits can be taken back";
+      ? `${left(c.join_deadline)} left to join`
+      : "Joining has closed";
   if (s.status === 1)
     return t < c.settle_deadline
-      ? "Confirm departure by " + when(c.settle_deadline)
-      : "Deadline passed. Refunds can start";
+      ? `${left(c.settle_deadline)} to confirm departure`
+      : "Deadline passed";
   return s.pool + s.unseated > 0n ? "Money left to take back" : "Settled";
 }
 
@@ -25,11 +31,26 @@ function Row({ g }: { g: Group }) {
   return (
     <li>
       <a className="row" href={"#/vault/" + id}>
-        <span className="row-name">
-          <strong>
-            <bdi>{c.name}</bdi>
-          </strong>
+        <span className="row-top">
+          <Badge status={s.status} />
           <span>{nextDate(g)}</span>
+        </span>
+        <strong className="row-name">
+          <bdi>{c.name}</bdi>
+        </strong>
+        <span className="row-figures">
+          <span>
+            Collected
+            <strong>
+              {money(s.pool + s.unseated + s.paid_out, d)} <bdi>{symbol}</bdi>
+            </strong>
+          </span>
+          <span>
+            One seat
+            <strong>
+              {money(c.price, d)} <bdi>{symbol}</bdi>
+            </strong>
+          </span>
         </span>
         <span className="row-seats">
           <span className="seatbar" aria-hidden="true">
@@ -37,11 +58,6 @@ function Row({ g }: { g: Group }) {
           </span>
           {taken} of {c.max_seats} seats paid
         </span>
-        <span className="row-money">
-          {money(s.pool + s.unseated, d)} <bdi>{symbol}</bdi>
-          <span>held</span>
-        </span>
-        <span className={"state s" + s.status}>{statuses[s.status]}</span>
       </a>
     </li>
   );
@@ -63,7 +79,9 @@ function Section({ title, groups }: { title: string; groups: Group[] }) {
 
 async function loadGroups(limit: number, account: string) {
   const ids = await departures();
-  const results = await Promise.allSettled(ids.slice(0, limit).map(group));
+  const featured = (samples.groups ?? []).filter((id) => ids.includes(id));
+  const listed = [...new Set([...featured, ...ids.slice(0, limit)])];
+  const results = await Promise.allSettled(listed.map(group));
   const groups = results.flatMap((r) =>
     r.status === "fulfilled" ? [r.value] : [],
   );
@@ -91,16 +109,27 @@ export function Home({ account, revision }: Session) {
   useBarMotion(page, !!data);
   const t = now();
   const yours = data?.groups.filter((g) => data.mine.has(g.id)) ?? [];
-  const groups = data?.groups.filter((g) => !data.mine.has(g.id)) ?? [];
-  const open = groups.filter(
+  const featured =
+    data?.groups.filter(
+      (g) => samples.groups?.includes(g.id) && !data.mine.has(g.id),
+    ) ?? [];
+  const groups =
+    data?.groups.filter((g) => !data.mine.has(g.id) && !featured.includes(g)) ??
+    [];
+  const joinable = groups.filter(
     ({ c, s }) => s.status === 0 && t < c.join_deadline,
   );
+  const open = joinable.filter(({ s }) => s.unseated > 0n);
+  const empty = joinable.filter(({ s }) => s.unseated === 0n);
   const active = groups.filter(
     ({ c, s }) => s.status === 1 && t < c.settle_deadline,
   );
-  const past = groups.filter((g) => !open.includes(g) && !active.includes(g));
+  const past = groups.filter(
+    (g) => !joinable.includes(g) && !active.includes(g),
+  );
   return (
     <div className="groups" ref={page}>
+      <TestMode />
       <div className="intro">
         <div>
           <h1>Groups</h1>
@@ -122,9 +151,24 @@ export function Home({ account, revision }: Session) {
         </p>
       )}
       <Section title="Your groups" groups={yours} />
+      <Section title="Try these first" groups={featured} />
       <Section title="Open to join" groups={open} />
       <Section title="Under way" groups={active} />
       <Section title="Finished or closed" groups={past} />
+      {empty.length > 0 && (
+        <details className="empties">
+          <summary>
+            {empty.length === 1
+              ? "1 new group without deposits"
+              : `${empty.length} new groups without deposits`}
+          </summary>
+          <ul className="rows">
+            {empty.map((g) => (
+              <Row key={g.id} g={g} />
+            ))}
+          </ul>
+        </details>
+      )}
       {data && data.total > limit && (
         <button
           type="button"

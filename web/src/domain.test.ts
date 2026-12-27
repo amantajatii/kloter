@@ -13,6 +13,14 @@ import {
   type Summary,
   type Payment,
 } from "./domain";
+import {
+  exampleDraft,
+  firstProblem,
+  splitEvenly,
+  toConfig,
+  toggleCost,
+  unassigned,
+} from "./draft";
 import { explain } from "./errors";
 import { encode, factory } from "./chain";
 const c: Config = {
@@ -162,4 +170,38 @@ it("shows durations in the two largest units", () => {
   expect(duration(0n)).toBe("0 seconds");
   expect(duration(61n)).toBe("1 minute 1 second");
   expect(duration(2n * 86400n + 3n * 3600n + 59n)).toBe("2 days 3 hours");
+});
+describe("new group draft", () => {
+  it("starts with an example that is ready to create", () => {
+    const draft = {
+      ...exampleDraft(),
+      costs: [{ category: 0, vendor: factory, cap: "90" }],
+    };
+    const config = toConfig(draft, contract.NULL_ACCOUNT, 7);
+    expect(unassigned(config)).toBe(0n);
+    expect(firstProblem(validate(config, 10n), draft)).toBe(-1);
+  });
+  it("sends the visitor to the step that holds the problem", () => {
+    const draft = exampleDraft();
+    const at = (change: object) => {
+      const next = { ...draft, ...change };
+      return firstProblem(
+        validate(toConfig(next, contract.NULL_ACCOUNT, 7), 10n),
+        next,
+      );
+    };
+    expect(at({ name: "" })).toBe(0);
+    expect(at({ join: "" })).toBe(1);
+    expect(at({ costs: [] })).toBe(2);
+    expect(at({ price: "oops" })).toBe(3);
+  });
+  it("adds and removes costs in category order", () => {
+    const costs = toggleCost(exampleDraft().costs, 3);
+    expect(costs.map((x) => x.category)).toEqual([0, 1, 3]);
+    expect(toggleCost(costs, 1).map((x) => x.category)).toEqual([0, 3]);
+  });
+  it("splits an amount without losing the remainder", () => {
+    expect(splitEvenly(10n, 3)).toEqual([4n, 3n, 3n]);
+    expect(splitEvenly(10n, 0)).toEqual([]);
+  });
 });

@@ -148,7 +148,7 @@ export async function read<T>(
   return unwrap(transaction.result) as T;
 }
 
-export async function send<T>(
+async function sendOnce<T>(
   client: contract.Client,
   name: string,
   args?: Record<string, unknown>,
@@ -159,6 +159,27 @@ export async function send<T>(
   if (!hash)
     throw new Error(`"${name}" was submitted without a transaction hash`);
   return { value: unwrap(sent.result) as T, hash };
+}
+
+const CREATE_ATTEMPTS = 4;
+
+/**
+ * Two vaults created in the same ledger prepare for the same number, and the
+ * later one fails without any effect, so only that call is worth repeating.
+ */
+export async function send<T>(
+  client: contract.Client,
+  name: string,
+  args?: Record<string, unknown>,
+): Promise<{ value: T; hash: string }> {
+  const attempts = name === "create_departure" ? CREATE_ATTEMPTS : 1;
+  for (let i = 1; ; i += 1) {
+    try {
+      return await sendOnce<T>(client, name, args);
+    } catch (error) {
+      if (i >= attempts || error instanceof ContractError) throw error;
+    }
+  }
 }
 
 /** Passes only when the contract refuses the call for exactly the expected reason. */

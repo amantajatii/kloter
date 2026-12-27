@@ -77,6 +77,7 @@ async function main(): Promise<void> {
   const samples = {
     airline: cast.airline.publicKey(),
     hotel: cast.hotel.publicKey(),
+    groups: [collecting.id, waiting.id],
   };
   await writeFile(
     DEPLOYMENT,
