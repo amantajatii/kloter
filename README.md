@@ -4,6 +4,8 @@
 
 **Try it: [kloter.vercel.app](https://kloter.vercel.app)**. It runs on Stellar testnet with test money, and needs no wallet.
 
+![A Kloter group page. Two vendor payments are waiting, and one of the three objections needed to stop all spending is recorded.](docs/images/group.jpg)
+
 *Kloter* is the Indonesian word for a departure group of pilgrims. Built for Stellar Hacks: Full Orbit, December 2026.
 
 > Testnet prototype. Not audited. Test tokens have no value.
@@ -18,7 +20,26 @@ Kloter is a working model of those three missing rules.
 
 **Who it is for:** licensed operators who want to prove that deposits are safe, and pilgrims who want to check for themselves.
 
+## What is different
+
+Many escrows hold money until someone approves a payment. A group of 40 pilgrims would never manage that, and flights still have to be booked on time. Kloter turns it around:
+
+- **The operator can pay by default,** but only named vendors, only within fixed caps, and only after a waiting period.
+- **The group can stop everything** with a simple majority, any time before the trip is settled. One objection covers all further bills, so splitting a bill does not get around it.
+- **Refunds need nobody's permission.** Once spending ends, each seat claims its share directly from the contract.
+
 ## How it works
+
+```mermaid
+flowchart LR
+  P[Pilgrims pay in] --> V[(Vault of one group)]
+  V --> B[Bill waits, everyone can see it]
+  B -->|no majority objects| D[Named vendor, within the cap]
+  B -->|majority objects| R[Spending stops for good]
+  V -->|majority confirms departure| F[Operator gets the agreed fee]
+  F --> C[Pilgrims claim what is left]
+  R --> C
+```
 
 1. **Open.** The operator creates a vault for one departure. Price, token, vendors, caps, fee and dates can never change afterwards.
 2. **Pay.** Pilgrims deposit, in installments if they like. Until the group is confirmed they can withdraw everything.
@@ -128,7 +149,7 @@ An internal, AI-assisted review found and fixed ways to divert unspent money, co
 | `scripts` | Testnet deployment, demo and sample data |
 | `.github/workflows` | Tests, lint, builds and the live contract check on every push |
 | `web` | Public vault pages and wallet actions |
-| `docs/SPEC.md` | Design notes, in Indonesian |
+| [`docs/SPEC.md`](docs/SPEC.md) | Design notes: states, every function, accounting and invariants |
 
 Contract tests cover each rule and its limits, required signatures, rounding, separation between vaults, and a seeded random sequence that checks balances after every step.
 
