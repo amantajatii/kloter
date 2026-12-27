@@ -43,6 +43,21 @@ export function build(
 }
 const CATCH_UP_TRIES = 12;
 const CATCH_UP_MS = 600;
+const NETWORK_TRIES = 4;
+const NETWORK_WAIT_MS = 400;
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Asks again when the public RPC is briefly busy or unreachable. */
+async function simulate(tx: ReturnType<typeof build>) {
+  for (let i = 1; ; i += 1) {
+    try {
+      return await server.simulateTransaction(tx);
+    } catch (e) {
+      if (i === NETWORK_TRIES) throw e;
+      await wait(NETWORK_WAIT_MS * 2 ** (i - 1));
+    }
+  }
+}
 /** Ledger of this visitor's newest transaction; older answers are stale. */
 let newestLedger = 0;
 
@@ -52,12 +67,12 @@ async function read<T>(
   ...args: xdr.ScVal[]
 ): Promise<T> {
   for (let i = 1; ; i += 1) {
-    const sim = await server.simulateTransaction(
+    const sim = await simulate(
       build(new Account(contract.NULL_ACCOUNT, "0"), id, method, args),
     );
     // The public RPC runs several nodes, and some lag behind the others.
     if (sim.latestLedger < newestLedger && i < CATCH_UP_TRIES) {
-      await new Promise((resolve) => setTimeout(resolve, CATCH_UP_MS));
+      await wait(CATCH_UP_MS);
       continue;
     }
     if ("error" in sim) throw Error(sim.error);
