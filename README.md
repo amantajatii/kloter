@@ -49,7 +49,7 @@ To open the web app:
 npm run web
 ```
 
-Open the address it prints. To try every step yourself in a few minutes:
+Open the address it prints. The landing page explains the idea and lets you stop a sample payment; the app is under **Groups**. To try every step yourself in a few minutes:
 
 1. Choose **Start a group**, then sign in with a **practice account**. The app creates a testnet account in your browser and fills it with test money. There is nothing to install.
 2. Create the example group as it is, pay for the only seat it needs, and confirm the trip.
@@ -116,4 +116,4 @@ Kloter differs in keeping a separate vault for each departure, letting the group
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) for this repository's code. Photos in `web/public/photos` come from Unsplash under the [Unsplash License](https://unsplash.com/license). The fonts, Bricolage Grotesque and Figtree, use the SIL Open Font License. Animation uses [GSAP](https://gsap.com/standard-license) under its own free licence.

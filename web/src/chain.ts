@@ -103,13 +103,12 @@ export async function group(id: string) {
     throw new Notice("This is not a Kloter vault.");
   return { id, c, s, ...(await token(c.token)) };
 }
+export const membership = (id: string, account: string) =>
+  read<Person>(id, "pilgrim", addr(account));
 export async function vault(id: string, wallet: string) {
   const [g, ids] = await Promise.all([group(id), departures()]);
   const listed = ids.includes(id);
-  const person =
-    wallet && listed
-      ? await read<Person>(id, "pilgrim", addr(wallet))
-      : undefined;
+  const person = wallet && listed ? await membership(id, wallet) : undefined;
   const payments: Payment[] = [];
   const votes = new Set<number>();
   if (!Number.isSafeInteger(g.s.payment_count) || g.s.payment_count < 0)

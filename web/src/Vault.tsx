@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { vault, type Vault } from "./chain";
 import {
   breakdown,
@@ -9,6 +10,7 @@ import {
   remaining,
   statuses,
 } from "./domain";
+import { useBarMotion } from "./motion";
 import { NextStep } from "./NextStep";
 import { Payments } from "./Payments";
 import { Address, ReadError, Skeleton, useRead, type Session } from "./shared";
@@ -166,6 +168,8 @@ export function VaultPage(props: Session & { id: string }) {
     true,
   );
   const v = value ?? (last?.id === id ? last : undefined);
+  const page = useRef<HTMLDivElement>(null);
+  useBarMotion(page, !!v);
   if (!v)
     return error ? (
       <ReadError message={error} retry={retry} />
@@ -177,7 +181,7 @@ export function VaultPage(props: Session & { id: string }) {
   const current = { ...props, busy: props.busy || !value };
   return (
     <>
-      <a className="back" href="#/">
+      <a className="back" href="#/app">
         All groups
       </a>
       {error && <ReadError message={error} retry={retry} />}
@@ -196,7 +200,7 @@ export function VaultPage(props: Session & { id: string }) {
         <span className={"state s" + s.status}>{statuses[s.status]}</span>
       </div>
       <p className="outlook">{outlook(c, s, now())}</p>
-      <div className="columns">
+      <div className="columns" ref={page}>
         {v.listed && <NextStep key={account} {...current} v={v} />}
         <div>
           {waiting && <Payments {...current} v={v} />}

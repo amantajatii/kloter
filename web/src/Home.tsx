@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { departures, group, type Group } from "./chain";
+import { useRef, useState } from "react";
+import { departures, group, membership, type Group } from "./chain";
 import { money, now, statuses, when } from "./domain";
-import { ReadError, Skeleton, useRead } from "./shared";
+import { useBarMotion } from "./motion";
+import { ReadError, Skeleton, useRead, type Session } from "./shared";
 
 const PAGE_SIZE = 12;
 
@@ -60,7 +61,7 @@ function Section({ title, groups }: { title: string; groups: Group[] }) {
   );
 }
 
-async function loadGroups(limit: number) {
+async function loadGroups(limit: number, account: string) {
   const ids = await departures();
   const results = await Promise.allSettled(ids.slice(0, limit).map(group));
   const groups = results.flatMap((r) =>
@@ -68,18 +69,29 @@ async function loadGroups(limit: number) {
   );
   if (ids.length && !groups.length)
     throw (results[0] as PromiseRejectedResult).reason;
-  return { groups, total: ids.length };
+  const mine = new Set<string>();
+  if (account)
+    await Promise.all(
+      groups.map(async ({ id, c }) => {
+        const person = await membership(id, account);
+        if (c.operator === account || person.deposited > 0n) mine.add(id);
+      }),
+    );
+  return { groups, mine, total: ids.length };
 }
 
-export function Home() {
+export function Home({ account, revision }: Session) {
   const [limit, extend] = useState(PAGE_SIZE);
   const { value, last, error, retry } = useRead(
-    () => loadGroups(limit),
-    "home" + limit,
+    () => loadGroups(limit, account),
+    ["home", limit, account, revision].join(),
   );
   const data = value ?? last;
+  const page = useRef<HTMLDivElement>(null);
+  useBarMotion(page, !!data);
   const t = now();
-  const groups = data?.groups ?? [];
+  const yours = data?.groups.filter((g) => data.mine.has(g.id)) ?? [];
+  const groups = data?.groups.filter((g) => !data.mine.has(g.id)) ?? [];
   const open = groups.filter(
     ({ c, s }) => s.status === 0 && t < c.join_deadline,
   );
@@ -88,13 +100,13 @@ export function Home() {
   );
   const past = groups.filter((g) => !open.includes(g) && !active.includes(g));
   return (
-    <>
+    <div className="groups" ref={page}>
       <div className="intro">
         <div>
-          <h1>Umrah group money that pilgrims can check and stop</h1>
+          <h1>Groups</h1>
           <p>
-            Every group has its own vault. It pays only the vendors named at the
-            start, and pilgrims get time to object before each payment.
+            Open any group to see where its money is. You only need to sign in
+            to take part.
           </p>
         </div>
         <a className="button" href="#/new">
@@ -103,12 +115,13 @@ export function Home() {
       </div>
       {error && <ReadError message={error} retry={retry} />}
       {!data && !error && <Skeleton rows={4} />}
-      {data && !groups.length && (
+      {data && !data.groups.length && (
         <p className="empty">
           No groups yet. Start one to see how deposits, payments and refunds
           work.
         </p>
       )}
+      <Section title="Your groups" groups={yours} />
       <Section title="Open to join" groups={open} />
       <Section title="Under way" groups={active} />
       <Section title="Finished or closed" groups={past} />
@@ -122,6 +135,6 @@ export function Home() {
           Show older groups
         </button>
       )}
-    </>
+    </div>
   );
 }

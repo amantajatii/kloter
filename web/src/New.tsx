@@ -141,7 +141,7 @@ export function New({ account, busy, run, signIn }: Session) {
 
   return (
     <>
-      <a className="back" href="#/">
+      <a className="back" href="#/app">
         All groups
       </a>
       <h1>Start a group</h1>

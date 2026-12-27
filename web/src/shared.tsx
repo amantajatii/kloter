@@ -29,6 +29,25 @@ export function ExternalIcon() {
   );
 }
 
+export function ArrowIcon({ direction }: { direction: "down" | "right" }) {
+  return (
+    <span className="arrow" aria-hidden="true">
+      <svg viewBox="0 0 16 16">
+        <path
+          d={
+            direction === "down" ? "M8 3v10M4 9l4 4 4-4" : "M3 8h10M9 4l4 4-4 4"
+          }
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+}
+
 export function Address({ id, full = false }: { id: string; full?: boolean }) {
   const kind = id.startsWith("C") ? "contract/" : "account/";
   return (

@@ -9,13 +9,17 @@ import {
   type RefObject,
 } from "react";
 import { Home } from "./Home";
+import { Credits, Landing } from "./Landing";
 import { New } from "./New";
 import { VaultPage } from "./Vault";
 import { explorer, submit } from "./chain";
 import { explain } from "./errors";
 import { openPractice, savedPractice, signPractice } from "./practice";
 import { short, type Call, type Session } from "./shared";
+import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/figtree";
 import "./style.css";
+import "./landing.css";
 
 Object.assign(globalThis, { Buffer });
 
@@ -27,7 +31,7 @@ class Boundary extends Component<{ children: ReactNode }> {
   render() {
     return this.state.failed ? (
       <p role="alert">
-        This page could not be shown. <a href="#/">See all groups</a>
+        This page could not be shown. <a href="#/app">See all groups</a>
       </p>
     ) : (
       this.props.children
@@ -92,7 +96,7 @@ function App() {
   useEffect(() => {
     const update = () => {
       navigate(location.hash);
-      window.scrollTo(0, 0);
+      if (location.hash !== "#/how") window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
@@ -169,6 +173,7 @@ function App() {
     run: (...call) => void perform(...call),
   };
 
+  const onLanding = !/^#\/(app|new|vault\/)/.test(route);
   return (
     <>
       <header>
@@ -182,6 +187,21 @@ function App() {
             </svg>
             Kloter
           </a>
+          <div className="links">
+            <a href="#/how">How it works</a>
+            <a
+              href="#/app"
+              aria-current={route === "#/app" ? "page" : undefined}
+            >
+              Groups
+            </a>
+            <a
+              href="#/new"
+              aria-current={route === "#/new" ? "page" : undefined}
+            >
+              Start a group
+            </a>
+          </div>
           {account ? (
             <div className="account">
               <span>
@@ -209,21 +229,26 @@ function App() {
           )}
         </nav>
       </header>
-      <main>
-        <Boundary key={route}>
+      <main className={onLanding ? "wide" : ""}>
+        <Boundary key={onLanding ? "landing" : route}>
           {route === "#/new" ? (
             <New {...session} />
           ) : route.startsWith("#/vault/") ? (
             <VaultPage {...session} id={route.slice(8)} />
+          ) : route === "#/app" ? (
+            <Home {...session} />
           ) : (
-            <Home />
+            <Landing section={route === "#/how" ? "how" : undefined} />
           )}
         </Boundary>
       </main>
       <footer>
-        This is a test version. It has not been audited and the money is not
-        real. It does not replace the bank account that Indonesian regulation PP
-        38/2021 requires.
+        <p>
+          This is a test version. It has not been audited and the money is not
+          real. It does not replace the bank account that Indonesian regulation
+          PP 38/2021 requires.
+        </p>
+        <Credits />
       </footer>
       <SignIn
         busy={busy}
