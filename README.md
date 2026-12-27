@@ -49,7 +49,13 @@ To open the web app:
 npm run web
 ```
 
-Anyone can read vault pages without a wallet. Actions need the Varial (formerly Freighter) extension set to Testnet.
+Open the address it prints. To try every step yourself in a few minutes:
+
+1. Choose **Start a group**, then sign in with a **practice account**. The app creates a testnet account in your browser and fills it with test money. There is nothing to install.
+2. Create the example group as it is, pay for the only seat it needs, and confirm the trip.
+3. Propose a payment, object to it, and take your refund.
+
+You can also use your own Varial (formerly Freighter) wallet set to Testnet. Group pages can be read without signing in.
 
 ### Contracts
 
@@ -69,12 +75,12 @@ No environment variables are required. Optional overrides: `FACTORY_ID` and `RPC
 
 | What | Where |
 |---|---|
-| Factory | [`CCM3CIS5…FR3M3Q5X`](https://stellar.expert/explorer/testnet/contract/CCM3CIS5K5YZXZQJ7QZQLCSJFIYL7LHUTZYSFNSEYXONNN7MFR3M3Q5X) |
-| Departure A, completed | [`CCBZFBFF…4FFEX7TCL`](https://stellar.expert/explorer/testnet/contract/CCBZFBFFDBM4HT7YOM76UEEWY4TMVQJ3534IIX63YH3OQCD4FFEX7TCL) |
-| Departure B, refunded | [`CAAMR3FB…OAIKWWH6Q`](https://stellar.expert/explorer/testnet/contract/CAAMR3FB47VFPMABV3FBY4SBC7QBQ32MR7FJ6BZT3BVIJY7OAIKWWH6Q) |
-| Objection that stopped group B's spending | [`73b4eada…`](https://stellar.expert/explorer/testnet/tx/73b4eada25f31accbcf44fd51cd621b77b721061670bf810fbbc3b79ff23f9a3) |
-| A refund to a group B pilgrim | [`897cdcb0…`](https://stellar.expert/explorer/testnet/tx/897cdcb07b0ca5e23753db57c5650868b7fd778ea9b3efbfad4125eadcf6339b) |
-| Airline paid after the objection window | [`6b0cee90…`](https://stellar.expert/explorer/testnet/tx/6b0cee9021c6af9dbcea1fbae754b02a1d7f590a6cd0c9a685f4f6283bf22eeb) |
+| Factory | [`CD24UJGO…U6Y737WC`](https://stellar.expert/explorer/testnet/contract/CD24UJGO4UHZWBEZBLY6E7JT26M2VTK5OAN6QNSDLL5QPFIAU6Y737WC) |
+| Departure A, completed | [`CDG3H7FI…4G5WRH2N`](https://stellar.expert/explorer/testnet/contract/CDG3H7FID4LM7SVVGN6OZ2RT4RZZ344KL5UZEITNURA6C5MH4G5WRH2N) |
+| Departure B, refunded | [`CAL3J5YR…7IRM5CFN`](https://stellar.expert/explorer/testnet/contract/CAL3J5YREII3PICJ3PIR6YX4VR42RM35DXPV52J62RINEH3T7IRM5CFN) |
+| Objection that stopped group B's spending | [`8643130f…0c5e9b84`](https://stellar.expert/explorer/testnet/tx/8643130f33fa73d1c9e0fecb8e8497104e07903c968331817fa00c060c5e9b84) |
+| A refund to a group B pilgrim | [`3bd9efcd…6e327624`](https://stellar.expert/explorer/testnet/tx/3bd9efcd10fee055a3f7ab7881451440cb3b278a01fda35f7d537eca6e327624) |
+| Airline paid after the objection window | [`65478506…870475f8`](https://stellar.expert/explorer/testnet/tx/6547850613ed0671a2f36773bc4c80a4443aaab2bc4dafc6f1faf14b870475f8) |
 
 ## What it does not do
 
@@ -85,7 +91,8 @@ No environment variables are required. Optional overrides: `FACTORY_ID` and `RPC
 - **Departure is decided by votes, not proof.** Pilgrims should confirm only after they have left, because confirming also releases unspent budget to the operator. If most pilgrims never vote, an honest operator loses its fee.
 - **A vault cannot be fixed.** With no admin and no upgrades, a bug in a live vault would stay there.
 - **Evidence is only a file hash.** The app does not store or check the invoice.
-- **Wallet actions in the web app are lightly tested.** The demo covers the contract from end to end with generated keys.
+- **Practice accounts are for testing only.** Their key is kept in the browser's local storage.
+- **Signing with a browser wallet has not been tested yet.** Every other web step was tested with a practice account, except paying a vendor and confirming departure, which the demo script covers.
 
 ## Code
 
