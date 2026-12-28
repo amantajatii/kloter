@@ -4,6 +4,8 @@
 
 **Try it: [kloter.vercel.app](https://kloter.vercel.app)**. It runs on Stellar testnet with test money, and needs no wallet.
 
+**Watch the demo: [youtu.be/nIxj1Jigni0](https://youtu.be/nIxj1Jigni0)** (1:45).
+
 ![A Kloter group page. Two vendor payments are waiting, and one of the three objections needed to stop all spending is recorded.](docs/images/group.jpg)
 
 *Kloter* is the Indonesian word for a departure group of pilgrims. Built for Stellar Hacks: Full Orbit, December 2026.
